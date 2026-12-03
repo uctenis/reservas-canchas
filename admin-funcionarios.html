@@ -95,8 +95,8 @@
     .user-name{font-weight:600;font-size:.9rem}
     .user-email{font-size:.78rem;color:var(--text-secondary)}
   </style>
-  <link rel="stylesheet" href="theme.css?v=20261009_r3">
-  <script src="site.js?v=20261009_r3" defer></script>
+  <link rel="stylesheet" href="theme.css?v=20261203_a11y">
+  <script src="site.js?v=20261203_a11y" defer></script>
 </head>
 <body>
 
@@ -395,7 +395,7 @@ function renderSocios(list) {
     tr.dataset.activo = activo ? 'true' : 'false';
     tr.dataset.ranking = enRanking ? 'true' : 'false';
     var generoText = s.genero==='F' ? '&#9792; Femenino' : s.genero==='M' ? '&#9794; Masculino' : '&mdash;';
-    tr.innerHTML = '<td><div class="user-info"><img src="'+(s.foto||'logo_uctenis_v03.png')+'" class="user-avatar" onerror="this.src=\'logo_uctenis_v03.png\'"><div><div class="user-name">'+e(s.nombre)+'</div><div class="user-email">'+e(s.email)+'</div></div></div></td>'
+    tr.innerHTML = '<td><div class="user-info"><img src="'+(s.foto||'logo_uctenis_v03.png')+'" class="user-avatar" alt="" onerror="this.src=\'logo_uctenis_v03.png\'"><div><div class="user-name">'+e(s.nombre)+'</div><div class="user-email">'+e(s.email)+'</div></div></div></td>'
       +'<td style="font-size:.85rem;color:var(--text-secondary);">'+generoText+'</td>'
       +'<td>'+e(s.categoria||'&mdash;')+'</td>'
       +'<td>'+(enRanking ? '<span class="badge badge-ranking">'+(posRanking ? '#'+posRanking : '&#127942; S&iacute;')+'</span>' : '<span class="badge badge-sin-ranking">&ndash; No</span>')+'</td>'

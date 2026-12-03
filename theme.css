@@ -236,7 +236,7 @@ body.has-site-nav:not(.page-admin) .tour-nav { display: none !important; }
 .site-footer-brand { display: inline-flex; align-items: center; gap: 10px; color: var(--text-secondary); font-weight: 600; }
 .site-footer-brand img { width: 30px; height: 30px; }
 .site-footer-links { display: flex; gap: 18px; flex-wrap: wrap; }
-.site-footer-links a { color: var(--text-secondary); font-weight: 600; text-decoration: none; }
+.site-footer-links a { color: var(--text-secondary); font-weight: 600; text-decoration: none; display: inline-flex; align-items: center; min-height: 24px; padding: 2px 0; }
 .site-footer-links a:hover { color: var(--accent-tennis); }
 
 /* ── Componentes compartidos ──────────────────────────────────────────── */

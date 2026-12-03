@@ -344,6 +344,11 @@ body {
   transform: none;
 }
 
+#btnSubmitScore:focus-visible {
+  outline: 3px solid var(--accent-tennis);
+  outline-offset: 3px;
+}
+
 #btnSubmitScore:focus {
   outline: none;
   box-shadow: 0 12px 40px rgba(198,211,0,0.4), 0 0 0 4px rgba(198,211,0,0.08);
@@ -2857,6 +2862,7 @@ tr.drag-over-bottom {
 
 .schedule-search input:focus {
   border-color: var(--accent-tennis);
+  box-shadow: 0 0 0 3px rgba(198, 211, 0, 0.45);
 }
 
 .schedule-search::before {
@@ -2999,6 +3005,7 @@ tr.drag-over-bottom {
 .cs-detail.cs-warn { color: #fcd34d; }
 .cs-detail a { color: inherit; font-weight: 700; text-decoration: underline; }
 .cs-reason { width: 100%; padding: 9px 11px; border: 1px solid rgba(255,255,255,.11); border-radius: 10px; background: rgba(3,10,7,.32); color: var(--text-primary); font-size: .8rem; outline: none; }
+.cs-reason:focus-visible { border-color: var(--accent-tennis); box-shadow: 0 0 0 3px rgba(198,211,0,.45); }
 .cs-reason:focus { border-color: rgba(198,211,0,.7); box-shadow: 0 0 0 3px rgba(198,211,0,.1); }
 .cs-btn { align-self: flex-start; padding: 9px 16px; border: 1px solid rgba(248,113,113,.45); border-radius: 10px; background: rgba(248,113,113,.12); color: #fca5a5; font-size: .8rem; font-weight: 800; cursor: pointer; transition: background .2s, transform .2s; }
 .cs-btn:hover:not(:disabled) { background: rgba(248,113,113,.22); transform: translateY(-1px); }
