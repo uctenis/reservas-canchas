@@ -1,4 +1,4 @@
-const CACHE_NAME = 'tenis-uct-cache-v29';
+const CACHE_NAME = 'tenis-uct-cache-v30';
 const urlsToCache = [
   './',
   'index.html',

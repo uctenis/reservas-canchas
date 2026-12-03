@@ -142,7 +142,7 @@
       <span class="lg-status-label">Fecha ${round ? round.numero : '–'} de ${v.rounds.length} · ${GENDER_LABEL[v.gender]}</span>
       <div class="lg-status-big"><strong>${Math.max(0, daysLeft)}</strong><span>${daysLeft === 0 ? 'último día de la fecha' : `${daysLeft === 1 ? 'día' : 'días'} para cerrar la fecha`}</span></div>
       <div class="lg-status-sub">${round ? `Del ${fmtLong(round.window.start)} al ${fmtLong(round.window.end)}` : ''}</div>
-      <div class="lg-meter" aria-label="Avance de la temporada"><span style="width:${v.progress.pct}%"></span></div>
+      <div class="lg-meter" role="progressbar" aria-label="Avance de la temporada" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.round(v.progress.pct)}"><span style="width:${v.progress.pct}%"></span></div>
       <div class="lg-status-sub">${v.progress.resueltos} de ${v.progress.total} partidos resueltos · ${v.progress.pct}%</div>
       ${postponementNotice(v)}`;
   }
