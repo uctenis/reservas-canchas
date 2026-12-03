@@ -613,7 +613,7 @@
   background:rgba(255,255,255,0.05); border:1px solid rgba(255,255,255,0.1);
   border-radius:10px; color:var(--text-primary); font-family:'Outfit',sans-serif; font-size:0.9rem; appearance:none;
 }
-.form-group input:focus, .form-group select:focus { outline:none; border-color:var(--accent-tennis); }
+.form-group input:focus, .form-group select:focus { outline:none; border-color:var(--accent-tennis); box-shadow:0 0 0 3px rgba(198,211,0,.45); }
 .form-group select option { background:#11231c; }
 .form-row2 { display:grid; grid-template-columns:1fr 1fr; gap:12px; }
 .btn-primary { width:100%; padding:13px; background:var(--accent-tennis); color:#07120e; border:none;

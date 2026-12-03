@@ -157,3 +157,115 @@
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
   else init();
 })();
+
+/**
+ * UCTenis · Accesibilidad común (WCAG 2.2 AA).
+ *
+ * - Elementos con role="button" que no son <button>: se activan con Enter y Espacio.
+ * - Ventanas modales (.modal-overlay con la clase "visible"): se anuncian como diálogo,
+ *   reciben el foco al abrirse, lo mantienen dentro con Tab, se cierran con Escape
+ *   (pulsando su botón de cierre) y devuelven el foco a donde estaba al cerrarse.
+ * - Botones de cierre que solo muestran "×": reciben el nombre "Cerrar".
+ */
+(function () {
+  'use strict';
+
+  var FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]):not([type="hidden"]), ' +
+    'select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
+  var CLOSE = '[data-a11y-close], .modal-close-btn, [data-close-home-auth]';
+  var open = [];
+
+  function shown(el) { return el.getClientRects().length > 0 && getComputedStyle(el).visibility !== 'hidden'; }
+  function focusables(root) { return Array.prototype.filter.call(root.querySelectorAll(FOCUSABLE), shown); }
+
+  function nameCloseButtons(root) {
+    Array.prototype.forEach.call(root.querySelectorAll('button'), function (b) {
+      if (b.hasAttribute('aria-label')) return;
+      var t = (b.textContent || '').trim();
+      if (t === '×' || t === '✕' || t === '✖') b.setAttribute('aria-label', 'Cerrar');
+    });
+  }
+
+  function dialogOf(ov) {
+    var box = ov.querySelector('.modal-content') || ov;
+    if (!box.hasAttribute('role')) box.setAttribute('role', 'dialog');
+    box.setAttribute('aria-modal', 'true');
+    if (!box.hasAttribute('aria-labelledby') && !box.hasAttribute('aria-label')) {
+      var h = box.querySelector('h1, h2, h3');
+      if (h) {
+        if (!h.id) h.id = (ov.id || 'modal') + 'Titulo';
+        box.setAttribute('aria-labelledby', h.id);
+      }
+    }
+    if (!box.hasAttribute('tabindex')) box.setAttribute('tabindex', '-1');
+    return box;
+  }
+
+  function onOpen(ov) {
+    nameCloseButtons(ov);
+    var box = dialogOf(ov);
+    ov.setAttribute('aria-hidden', 'false');
+    open.push({ ov: ov, back: document.activeElement });
+    // Se enfoca el diálogo (no el primer campo) para no abrir el teclado del celular.
+    setTimeout(function () { if (ov.classList.contains('visible')) box.focus({ preventScroll: true }); }, 30);
+  }
+
+  function onClose(ov) {
+    ov.setAttribute('aria-hidden', 'true');
+    for (var i = open.length - 1; i >= 0; i--) {
+      if (open[i].ov !== ov) continue;
+      var back = open[i].back;
+      open.splice(i, 1);
+      if (back && document.contains(back) && shown(back)) back.focus({ preventScroll: true });
+      break;
+    }
+  }
+
+  function check(ov) {
+    var isOpen = ov.classList.contains('visible');
+    if (isOpen === !!ov._a11yOpen) return;
+    ov._a11yOpen = isOpen;
+    if (isOpen) onOpen(ov); else onClose(ov);
+  }
+
+  document.addEventListener('keydown', function (e) {
+    var t = e.target;
+    if ((e.key === 'Enter' || e.key === ' ') && t && t.getAttribute && t.getAttribute('role') === 'button' &&
+        t.tagName !== 'BUTTON' && t.tagName !== 'A' && !t.isContentEditable) {
+      e.preventDefault();
+      t.click();
+      return;
+    }
+    if (!open.length) return;
+    var top = open[open.length - 1].ov;
+    if (e.key === 'Escape') {
+      var btn = Array.prototype.filter.call(top.querySelectorAll(CLOSE), shown)[0];
+      if (btn) { e.preventDefault(); btn.click(); }
+      return;
+    }
+    if (e.key === 'Tab') {
+      var list = focusables(top);
+      if (!list.length) { e.preventDefault(); return; }
+      var first = list[0], last = list[list.length - 1], a = document.activeElement;
+      if (e.shiftKey && (a === first || !top.contains(a) || a === top.querySelector('[role="dialog"]'))) { e.preventDefault(); last.focus(); }
+      else if (!e.shiftKey && (a === last || !top.contains(a))) { e.preventDefault(); first.focus(); }
+    }
+  });
+
+  function init() {
+    nameCloseButtons(document);
+    Array.prototype.forEach.call(document.querySelectorAll('.modal-overlay'), function (ov) {
+      if (!ov.classList.contains('visible')) ov.setAttribute('aria-hidden', 'true');
+      else check(ov);
+    });
+    new MutationObserver(function (records) {
+      records.forEach(function (r) {
+        if (r.type === 'attributes' && r.target.classList && r.target.classList.contains('modal-overlay')) check(r.target);
+        if (r.type === 'childList') Array.prototype.forEach.call(r.addedNodes, function (n) { if (n.nodeType === 1) nameCloseButtons(n); });
+      });
+    }).observe(document.body, { attributes: true, attributeFilter: ['class'], subtree: true, childList: true });
+  }
+
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
+  else init();
+})();

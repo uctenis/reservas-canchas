@@ -10,7 +10,7 @@
   <meta property="og:image" content="https://uctenis.github.io/reservas-canchas/logo_uctenis_v03.png">
   <link rel="icon" href="logo_uctenis_v03.png" type="image/png">
   <link rel="stylesheet" href="style.css?v=20260813_v1">
-  <link rel="stylesheet" href="ranking.css?v=20261109_cancelar">
+  <link rel="stylesheet" href="ranking.css?v=20261203_a11y">
   <link rel="stylesheet" href="datepicker.css?v=20260908_v3">
   <script>
     // Quien llega desde liga.html (?liga=1) solo quiere el modal de desafio de
@@ -26,8 +26,8 @@
   <style>
     html.liga-entry-pending .ranking-page { visibility: hidden; }
   </style>
-  <link rel="stylesheet" href="theme.css?v=20261009_r3">
-  <script src="site.js?v=20261009_r3" defer></script>
+  <link rel="stylesheet" href="theme.css?v=20261203_a11y">
+  <script src="site.js?v=20261203_a11y" defer></script>
 </head>
 <body>
 <div class="main-container ranking-page">
@@ -230,7 +230,7 @@
           </div>
         </div>
         <label style="display:flex; align-items:center; gap:8px; margin:-6px 0 12px; font-size:0.85rem; color:var(--text-secondary,#9bb0a6); cursor:pointer;">
-          <input type="checkbox" id="chal_otro_lugar" style="width:auto; margin:0;">
+          <input type="checkbox" id="chal_otro_lugar" style="width:20px; height:20px; margin:0;">
           Van a jugar en otro lugar (fuera del club) — no reservar cancha
         </label>
         <div class="form-group" id="chalHoraGroup">
@@ -2168,7 +2168,7 @@ function renderSummary(list) {
 
   const leaderBoxHtml = hasPodium ? '' : `
     <div class="summary-item leader-summary">
-      <img src="fotos/leader_badge.png" class="leader-rank-badge" aria-label="Líder número 1" style="background: transparent; border: none; box-shadow: none; padding: 0; object-fit: contain;">
+      <img src="fotos/leader_badge.png" class="leader-rank-badge" alt="Líder número 1" style="background: transparent; border: none; box-shadow: none; padding: 0; object-fit: contain;">
       <div class="leader-summary-copy">
         <span>Líder</span>
         <strong>${escapeHTML(leader.nombre)}</strong>
