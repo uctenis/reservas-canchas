@@ -42,7 +42,7 @@ const context = {
 };
 vm.createContext(context);
 vm.runInContext(fs.readFileSync('apps_script_backend.js', 'utf8'), context);
-const originalChallengeFromRow = context.challengeFromRow;
+const originalChallengeFromRow = context.challengeFromRow_;
 
 function testSharedCalendarInvitation() {
   sentEmails.length = 0;
@@ -58,14 +58,14 @@ function testSharedCalendarInvitation() {
     id: 'cec1_2026-08-20_1800', courtId: 'cec1', date: '2026-08-20', slot: '18:00',
     email: 'retador@uct.cl', status: 'confirmed', calendarEventId: 'calendar-event-1'
   };
-  context.getBookingDocument = () => ({ ok: true, booking: { ...booking } });
-  context.saveBookingDocument = value => { savedBookings.push({ ...value }); return { ok: true, booking: value }; };
+  context.getBookingDocument_ = () => ({ ok: true, booking: { ...booking } });
+  context.saveBookingDocument_ = value => { savedBookings.push({ ...value }); return { ok: true, booking: value }; };
   context.CalendarApp = {
     getCalendarById() { return { getEventById() { return event; } }; },
     getDefaultCalendar() { throw new Error('No debe crear un segundo evento'); }
   };
 
-  const result = context.notifyChallenge({
+  const result = context.notifyChallenge_({
     id: 'chal-1', bookingId: booking.id, courtId: 'cec1', tipo: 'amistoso',
     retadorNombre: 'Ana', retadorEmail: 'ana@uct.cl',
     retadoNombre: 'Beatriz', retadoEmail: 'bea@uct.cl',
@@ -85,13 +85,13 @@ function testSharedCalendarInvitation() {
 function testPendingCalendarCarriesBothGuests() {
   sentEmails.length = 0;
   let saved;
-  context.getBookingDocument = () => ({
+  context.getBookingDocument_ = () => ({
     ok: true,
     booking: { id: 'cjp1_2026-08-21_1930', courtId: 'cjp1', status: 'calendar_retry', calendarEventId: '' }
   });
-  context.saveBookingDocument = value => { saved = { ...value }; return { ok: true, booking: value }; };
+  context.saveBookingDocument_ = value => { saved = { ...value }; return { ok: true, booking: value }; };
   context.CalendarApp = { getCalendarById() { return null; }, getDefaultCalendar() { throw new Error('No debe crear evento paralelo'); } };
-  const result = context.notifyChallenge({
+  const result = context.notifyChallenge_({
     id: 'chal-2', bookingId: 'cjp1_2026-08-21_1930', courtId: 'cjp1', tipo: 'ranking',
     retadorNombre: 'Carlos', retadorEmail: 'carlos@uct.cl',
     retadoNombre: 'Diego', retadoEmail: 'diego@uct.cl',
@@ -110,36 +110,36 @@ function testRetryCounterAndAdminAlert() {
     name: 'Jugador', email: 'jugador@uct.cl', status: 'calendar_retry', syncAttempts: 4
   };
   const saved = [];
-  const origCreateBookingCalendarEvent = context.createBookingCalendarEvent;
-  context.queryBookingDocuments = () => ({ ok: true, bookings: [booking] });
-  context.getBookingDocument = () => ({ ok: true, booking: { ...booking } });
-  context.findCalendarEventForBooking = () => null;
-  context.createBookingCalendarEvent = () => { throw new Error('Calendar temporalmente no disponible'); };
-  context.saveBookingDocument = value => { saved.push({ ...value }); return { ok: true, booking: value }; };
+  const origCreateBookingCalendarEvent = context.createBookingCalendarEvent_;
+  context.queryBookingDocuments_ = () => ({ ok: true, bookings: [booking] });
+  context.getBookingDocument_ = () => ({ ok: true, booking: { ...booking } });
+  context.findCalendarEventForBooking_ = () => null;
+  context.createBookingCalendarEvent_ = () => { throw new Error('Calendar temporalmente no disponible'); };
+  context.saveBookingDocument_ = value => { saved.push({ ...value }); return { ok: true, booking: value }; };
 
   try {
-    const result = context.retryPendingBookingSync();
+    const result = context.retryPendingBookingSync_();
     assert.equal(result.failed, 1);
     assert.equal(saved[0].syncAttempts, 5);
     assert.match(saved[0].syncError, /Calendar temporalmente/);
     assert.ok(saved[0].syncAlertedAt, 'registra cuándo notificó al administrador');
     assert.equal(sentEmails.length, 1, 'alerta al alcanzar cinco intentos');
-    assert.ok(context.getBookingSyncRunStatus().lastRunAt);
+    assert.ok(result.runStatus.lastRunAt);
   } finally {
-    context.createBookingCalendarEvent = origCreateBookingCalendarEvent;
+    context.createBookingCalendarEvent_ = origCreateBookingCalendarEvent;
   }
 }
 
 function testChallengeRequestAuthentication() {
-  context.verifyGoogleIdToken = () => 'otra-persona@uct.cl';
-  const denied = context.notifyChallengeRequest({ retadorEmail: 'retador@uct.cl' });
+  context.verifyGoogleIdToken_ = () => 'otra-persona@uct.cl';
+  const denied = context.notifyChallengeRequest_({ retadorEmail: 'retador@uct.cl' });
   assert.equal(denied.ok, false);
   assert.match(denied.msg, /permiso/i);
 }
 
 function testResultNotifiesBothPlayers() {
   sentEmails.length = 0;
-  const result = context.notifyResult({
+  const result = context.notifyResult_({
     ganadorNombre: 'Ana', ganadorEmail: 'ana@uct.cl',
     perdedorNombre: 'Beatriz', perdedorEmail: 'bea@uct.cl',
     marcador: '6-4, 6-3', fecha: '2026-08-20', cancha: 'CEC 1'
@@ -161,32 +161,32 @@ function testRejectedChallengeReleasesCourtAndNotifiesChallenger() {
   };
   const range = { getValues() { return [[]]; }, setValue() {} };
   const sheet = { getRange() { return range; }, deleteRow() {} };
-  context.verifyGoogleIdToken = () => 'bea@uct.cl';
-  context.findChallengeRow = () => ({ sheet, rowNumber: 2 });
-  context.challengeFromRow = () => ({ ...challenge });
-  context.releaseChallengeBooking = () => { released = true; return true; };
-  context.notifyChallengeResponse = (_challenge, status) => { responseNotification = status; };
+  context.verifyGoogleIdToken_ = () => 'bea@uct.cl';
+  context.findChallengeRow_ = () => ({ sheet, rowNumber: 2 });
+  context.challengeFromRow_ = () => ({ ...challenge });
+  context.releaseChallengeBooking_ = () => { released = true; return true; };
+  context.notifyChallengeResponse_ = (_challenge, status) => { responseNotification = status; };
 
-  const result = context.respondChallenge({ id: challenge.id, accept: false, idToken: 'valid-token' });
+  const result = context.respondChallenge_({ id: challenge.id, accept: false, idToken: 'valid-token' });
   assert.equal(result.ok, true);
   assert.equal(released, true, 'el rechazo libera la reserva de cancha');
   assert.equal(responseNotification, 'rechazado', 'se informa al retador del rechazo');
 }
 
 function testSingleCalendarTaggingAndDetection() {
-  assert.equal(context.getCourtName('cec1'), 'CEC Cancha 1');
-  assert.equal(context.getCourtName('cec2'), 'CEC Cancha 2');
-  assert.equal(context.getCourtName('cjp1'), 'CJP Cancha 1');
-  assert.equal(context.getCourtName('cjp2'), 'CJP Cancha 2');
+  assert.equal(context.getCourtName_('cec1'), 'CEC Cancha 1');
+  assert.equal(context.getCourtName_('cec2'), 'CEC Cancha 2');
+  assert.equal(context.getCourtName_('cjp1'), 'CJP Cancha 1');
+  assert.equal(context.getCourtName_('cjp2'), 'CJP Cancha 2');
 
   const ev1 = { getTitle() { return '[CEC Cancha 2] Reserva UCTenis - Carlos'; }, getDescription() { return ''; }, getLocation() { return 'CEC Cancha 2'; } };
-  assert.equal(context.detectCourtFromEvent(ev1), 'cec2');
+  assert.equal(context.detectCourtFromEvent_(ev1), 'cec2');
 
   const ev2 = { getTitle() { return 'Reserva UCTenis - Pedro'; }, getDescription() { return 'Cancha: CJP Cancha 1 (cjp1)\nUsuario: Pedro'; }, getLocation() { return ''; } };
-  assert.equal(context.detectCourtFromEvent(ev2), 'cjp1');
+  assert.equal(context.detectCourtFromEvent_(ev2), 'cjp1');
 
   const ev3 = { getTitle() { return '[CJP Cancha 2] Desafío UCTenis: Ana vs Bea'; }, getDescription() { return ''; }, getLocation() { return 'CJP Cancha 2'; } };
-  assert.equal(context.detectCourtFromEvent(ev3), 'cjp2');
+  assert.equal(context.detectCourtFromEvent_(ev3), 'cjp2');
 }
 
 function testCreateBookingCalendarEventFormat() {
@@ -217,7 +217,7 @@ function testCreateBookingCalendarEventFormat() {
     userTypeLabel: 'Socio UCTenis'
   };
 
-  const event = context.createBookingCalendarEvent(booking);
+  const event = context.createBookingCalendarEvent_(booking);
   assert.equal(event.getId(), 'new-event-123');
   assert.equal(createdTitle, '[CEC Cancha 1] Reserva UCTenis - David Silva');
   assert.equal(createdOptions.location, 'CEC Cancha 1');
@@ -245,7 +245,7 @@ function testCourtDigestTableAndSecurityFormat() {
     }
   ];
 
-  const htmlTable = context.buildCourtDigestTable(sampleBookings);
+  const htmlTable = context.buildCourtDigestTable_(sampleBookings);
   assert.match(htmlTable, /Hora/);
   assert.match(htmlTable, /Cancha/);
   assert.match(htmlTable, /Reservado por \/ Acceso/);
@@ -272,21 +272,21 @@ function testConfirmResultBlocksSelfConfirmationButAllowsRival() {
   };
   const range = { getValues() { return [[]]; }, setValue() {} };
   const sheet = { getRange() { return range; } };
-  context.findChallengeRow = () => ({ sheet, rowNumber: 2 });
-  context.challengeFromRow = () => ({ ...baseChallenge });
-  context.isAdminRequest = () => false;
+  context.findChallengeRow_ = () => ({ sheet, rowNumber: 2 });
+  context.challengeFromRow_ = () => ({ ...baseChallenge });
+  context.isAdminRequest_ = () => false;
   let rankingApplied = false;
-  context.applyChallengeResultToRanking = () => { rankingApplied = true; return { ok: true, moved: true }; };
-  context.updateChallengeInFirebase = () => {};
+  context.applyChallengeResultToRanking_ = () => { rankingApplied = true; return { ok: true, moved: true }; };
+  context.updateChallengeInFirebase_ = () => {};
 
-  context.verifyGoogleIdToken = () => 'ana@uct.cl'; // quien reportó el marcador
-  const selfResult = context.confirmChallengeResult({ id: 'chal-self', idToken: 'tok' });
+  context.verifyGoogleIdToken_ = () => 'ana@uct.cl'; // quien reportó el marcador
+  const selfResult = context.confirmChallengeResult_({ id: 'chal-self', idToken: 'tok' });
   assert.equal(selfResult.ok, false);
   assert.match(selfResult.msg, /rival/i);
   assert.equal(rankingApplied, false, 'no debe aplicar ranking si se auto-confirma');
 
-  context.verifyGoogleIdToken = () => 'bea@uct.cl'; // el rival
-  const rivalResult = context.confirmChallengeResult({ id: 'chal-self', idToken: 'tok' });
+  context.verifyGoogleIdToken_ = () => 'bea@uct.cl'; // el rival
+  const rivalResult = context.confirmChallengeResult_({ id: 'chal-self', idToken: 'tok' });
   assert.equal(rivalResult.ok, true);
   assert.equal(rankingApplied, true, 'el rival sí puede confirmar y mover el ranking');
 }
@@ -302,21 +302,21 @@ function testWalkoverBlockedBeforeMatchTimeUnlessAdmin() {
   };
   const range = { getValues() { return [[]]; }, setValue() {} };
   const sheet = { getRange() { return range; } };
-  context.findChallengeRow = () => ({ sheet, rowNumber: 2 });
-  context.challengeFromRow = () => ({ ...challenge });
-  context.verifyGoogleIdToken = () => 'ana@uct.cl';
-  context.updateChallengeInFirebase = () => {};
+  context.findChallengeRow_ = () => ({ sheet, rowNumber: 2 });
+  context.challengeFromRow_ = () => ({ ...challenge });
+  context.verifyGoogleIdToken_ = () => 'ana@uct.cl';
+  context.updateChallengeInFirebase_ = () => {};
   let rankingApplied = false;
-  context.applyChallengeResultToRanking = () => { rankingApplied = true; return { ok: true }; };
+  context.applyChallengeResultToRanking_ = () => { rankingApplied = true; return { ok: true }; };
 
-  context.isAdminRequest = () => false;
-  const denied = context.setChallengeWalkover({ id: 'chal-wo', status: 'wo_retado', idToken: 'tok' });
+  context.isAdminRequest_ = () => false;
+  const denied = context.setChallengeWalkover_({ id: 'chal-wo', status: 'wo_retado', idToken: 'tok' });
   assert.equal(denied.ok, false);
   assert.match(denied.msg, /hora agendada/i);
   assert.equal(rankingApplied, false);
 
-  context.isAdminRequest = () => true;
-  const allowed = context.setChallengeWalkover({ id: 'chal-wo', status: 'wo_retado', idToken: 'tok' });
+  context.isAdminRequest_ = () => true;
+  const allowed = context.setChallengeWalkover_({ id: 'chal-wo', status: 'wo_retado', idToken: 'tok' });
   assert.equal(allowed.ok, true);
   assert.equal(rankingApplied, true, 'un admin sí puede declarar W.O. antes de la hora agendada');
 }
@@ -331,12 +331,12 @@ function testSubmitResultBlocksResubmissionWhileDisputed() {
   };
   const range = { getValues() { return [[]]; }, setValue() {} };
   const sheet = { getRange() { return range; } };
-  context.findChallengeRow = () => ({ sheet, rowNumber: 2 });
-  context.challengeFromRow = () => ({ ...challenge });
-  context.verifyGoogleIdToken = () => 'ana@uct.cl';
-  context.isAdminRequest = () => false;
+  context.findChallengeRow_ = () => ({ sheet, rowNumber: 2 });
+  context.challengeFromRow_ = () => ({ ...challenge });
+  context.verifyGoogleIdToken_ = () => 'ana@uct.cl';
+  context.isAdminRequest_ = () => false;
 
-  const result = context.submitChallengeResult({ id: 'chal-disputed', marcador: '6-0,6-0', ganadorId: 'p1', idToken: 'tok' });
+  const result = context.submitChallengeResult_({ id: 'chal-disputed', marcador: '6-0,6-0', ganadorId: 'p1', idToken: 'tok' });
   assert.equal(result.ok, false);
   assert.match(result.msg, /reclamado/i);
 }
@@ -352,19 +352,19 @@ function testAdminResolveChallengeDisputeAppliesRanking() {
   };
   const range = { getValues() { return [[]]; }, setValue() {} };
   const sheet = { getRange() { return range; } };
-  context.findChallengeRow = () => ({ sheet, rowNumber: 2 });
-  context.challengeFromRow = () => ({ ...challenge });
-  context.verifyGoogleIdToken = () => 'uctenisclub@gmail.com';
-  context.updateChallengeInFirebase = () => {};
+  context.findChallengeRow_ = () => ({ sheet, rowNumber: 2 });
+  context.challengeFromRow_ = () => ({ ...challenge });
+  context.verifyGoogleIdToken_ = () => 'uctenisclub@gmail.com';
+  context.updateChallengeInFirebase_ = () => {};
   let rankingApplied = false;
-  context.applyChallengeResultToRanking = () => { rankingApplied = true; return { ok: true }; };
+  context.applyChallengeResultToRanking_ = () => { rankingApplied = true; return { ok: true }; };
 
-  context.isAdminRequest = () => false;
-  const denied = context.adminResolveChallengeDispute({ id: 'chal-resolve', ganadorId: 'p2', idToken: 'tok' });
+  context.isAdminRequest_ = () => false;
+  const denied = context.adminResolveChallengeDispute_({ id: 'chal-resolve', ganadorId: 'p2', idToken: 'tok' });
   assert.equal(denied.ok, false, 'no admin no puede resolver disputas');
 
-  context.isAdminRequest = () => true;
-  const resolved = context.adminResolveChallengeDispute({ id: 'chal-resolve', ganadorId: 'p2', idToken: 'tok' });
+  context.isAdminRequest_ = () => true;
+  const resolved = context.adminResolveChallengeDispute_({ id: 'chal-resolve', ganadorId: 'p2', idToken: 'tok' });
   assert.equal(resolved.ok, true);
   assert.equal(rankingApplied, true, 'resolver la disputa debe mover el ranking con el ganador definido por el admin');
 }
@@ -379,26 +379,26 @@ function testExpiredChallengeReleasesCourtBooking() {
   };
   const range = { getValues() { return [[]]; }, setValue() {} };
   const sheet = { getRange() { return range; }, deleteRow() {} };
-  context.verifyGoogleIdToken = () => 'bea@uct.cl';
-  context.findChallengeRow = () => ({ sheet, rowNumber: 2 });
-  context.challengeFromRow = () => ({ ...challenge });
+  context.verifyGoogleIdToken_ = () => 'bea@uct.cl';
+  context.findChallengeRow_ = () => ({ sheet, rowNumber: 2 });
+  context.challengeFromRow_ = () => ({ ...challenge });
   let released = false;
-  context.releaseChallengeBooking = () => { released = true; return true; };
+  context.releaseChallengeBooking_ = () => { released = true; return true; };
 
-  const result = context.respondChallenge({ id: challenge.id, accept: true, idToken: 'valid-token' });
+  const result = context.respondChallenge_({ id: challenge.id, accept: true, idToken: 'valid-token' });
   assert.equal(result.ok, false);
   assert.match(result.msg, /venció/i);
   assert.equal(released, true, 'un desafío vencido debe liberar la cancha reservada');
 }
 
 function testDailyBookingLimitFailsClosedOnFirestoreError() {
-  context.getDatabaseBookingsForDate = () => ({ ok: false, msg: 'Firestore no disponible' });
-  const result = context.getUserBookingsForDate('jugador@uct.cl', '2026-08-20', 'tok');
+  context.getDatabaseBookingsForDate_ = () => ({ ok: false, msg: 'Firestore no disponible' });
+  const result = context.getUserBookingsForDate_('jugador@uct.cl', '2026-08-20', 'tok');
   assert.equal(result.ok, false, 'un error de Firestore debe propagarse, no interpretarse como 0 reservas');
 }
 
 function testValidateChallengeCreationRejectsSelfChallenge() {
-  const result = context.validateChallengeCreation({
+  const result = context.validateChallengeCreation_({
     tipo: 'amistoso',
     status: 'pendiente',
     retadorId: 'p1', retadorNombre: 'Ana', retadorEmail: 'ana@uct.cl',
@@ -409,7 +409,7 @@ function testValidateChallengeCreationRejectsSelfChallenge() {
 }
 
 function testValidateLeagueRejectsPureAdmin() {
-  const result = context.validateChallengeCreation({
+  const result = context.validateChallengeCreation_({
     tipo: 'liga',
     status: 'pendiente',
     retadorId: 'admin', retadorNombre: 'UCTenis Club', retadorEmail: 'uctenisclub@gmail.com',
@@ -428,11 +428,11 @@ function testValidateChallengeCreationBlocksDuplicateFriendlyInvite() {
     creado: new Date().toISOString(), actualizado: new Date().toISOString()
   };
   const headers = ['id','retadorId','retadorNombre','retadorEmail','retadoId','retadoNombre','retadoEmail','genero','fecha','cancha','status','marcador','ganadorId','creado','actualizado','slot','courtId','eventId','bookingId','tipo','fechaResultado','resultadoIngresadoPor','resultadoIngresadoPorEmail','fechaConfirmacion','confirmadoPor','resultadoReclamado','reclamoResultado','fechaReclamo','reclamadoPor','rankingAplicado'];
-  const row = context.challengeToRow(existing);
-  context.challengeFromRow = originalChallengeFromRow; // tests previas dejan un mock activo
-  context.getChallengesSheet = () => ({ getDataRange() { return { getValues() { return [headers, row]; } }; } });
+  const row = context.challengeToRow_(existing);
+  context.challengeFromRow_ = originalChallengeFromRow; // tests previas dejan un mock activo
+  context.getChallengesSheet_ = () => ({ getDataRange() { return { getValues() { return [headers, row]; } }; } });
 
-  const result = context.validateChallengeCreation({
+  const result = context.validateChallengeCreation_({
     id: 'chal-new', tipo: 'amistoso', status: 'pendiente',
     retadorId: 'p1', retadorNombre: 'Ana', retadorEmail: 'ana@uct.cl',
     retadoId: 'p2', retadoNombre: 'Beatriz', retadoEmail: 'bea@uct.cl'
@@ -443,11 +443,11 @@ function testValidateChallengeCreationBlocksDuplicateFriendlyInvite() {
 
 function testDetectCourtFromEventStrictModeFailsClosed() {
   const ambiguousEvent = { getTitle() { return 'Mantenimiento de cancha'; }, getDescription() { return ''; }, getLocation() { return ''; } };
-  assert.equal(context.detectCourtFromEvent(ambiguousEvent), 'cjp1', 'modo no-estricto nunca debe asumir una cancha CEC bloqueada; cae a cjp1');
-  assert.equal(context.detectCourtFromEvent(ambiguousEvent, true), null, 'modo estricto no debe adivinar la cancha para no liberar otras 3 por error');
+  assert.equal(context.detectCourtFromEvent_(ambiguousEvent), 'cjp1', 'modo no-estricto nunca debe asumir una cancha CEC bloqueada; cae a cjp1');
+  assert.equal(context.detectCourtFromEvent_(ambiguousEvent, true), null, 'modo estricto no debe adivinar la cancha para no liberar otras 3 por error');
 }
 
-assert.equal(context.bookingDocumentId('CEC1', '2026-08-20', '18:00'), 'cec1_2026-08-20_1800');
+assert.equal(context.bookingDocumentId_('CEC1', '2026-08-20', '18:00'), 'cec1_2026-08-20_1800');
 testSharedCalendarInvitation();
 testPendingCalendarCarriesBothGuests();
 testRetryCounterAndAdminAlert();

@@ -9,6 +9,14 @@
  * 5. Selecciona tipo "Aplicación web".
  * 6. Ejecutar como: "Tú" y Quién tiene acceso: "Cualquier persona".
  * 7. Copia la "URL de la aplicación web" y ponla en tu archivo script.js como API_URL.
+ *
+ * FUNCIONES: las que terminan en "_" son internas y Apps Script las oculta
+ * del menú "Ejecutar". En el menú quedan solo las de los activadores y las
+ * que se corren a mano: doGet/doPost (la web), runDailyTrigger,
+ * runBookingSyncTrigger, sendLeagueResultReminders, syncChallengesToFirestore,
+ * installLeagueResultReminderTrigger y los avisos por correo (send*).
+ * No les quites el "_": si una función interna aparece en el menú, cualquiera
+ * con acceso al editor puede ejecutarla por error.
  */
 
 // =======================================================
@@ -80,15 +88,15 @@ const CONFIG = {
 /**
  * Retorna el nombre legible de la cancha a partir de su ID.
  */
-function getCourtName(courtId) {
-  if (text(courtId).toLowerCase() === 'otro') return 'Otro lugar (fuera del club)';
+function getCourtName_(courtId) {
+  if (text_(courtId).toLowerCase() === 'otro') return 'Otro lugar (fuera del club)';
   const map = (CONFIG && CONFIG.COURT_NAMES) || {
     cec1: 'CEC Cancha 1',
     cec2: 'CEC Cancha 2',
     cjp1: 'CJP Cancha 1',
     cjp2: 'CJP Cancha 2'
   };
-  return map[text(courtId).toLowerCase()] || text(courtId).toUpperCase();
+  return map[text_(courtId).toLowerCase()] || text_(courtId).toUpperCase();
 }
 
 /**
@@ -100,7 +108,7 @@ function getCourtName(courtId) {
  * asumir 'cec1' — así el llamador puede fallar cerrado (tratar el evento
  * como ocupado en las 4 canchas) en lugar de liberar 3 canchas por error.
  */
-function detectCourtFromEvent(event, strict) {
+function detectCourtFromEvent_(event, strict) {
   // Fallback: si no se detecta la cancha, asumimos cjp1 (las CEC están cerradas).
   const fallback = strict ? null : 'cjp1';
   if (!event) return fallback;
@@ -134,7 +142,7 @@ function doGet(e) {
       msg: "Ejecutado desde el editor de Apps Script o sin parámetros."
     })).setMimeType(ContentService.MimeType.JSON);
   }
-  return handleRequest(e.parameter);
+  return handleRequest_(e.parameter);
 }
 
 function doPost(e) {
@@ -154,68 +162,58 @@ function doPost(e) {
   } catch(err) {
     data = e.parameter || {};
   }
-  return handleRequest(data);
+  return handleRequest_(data);
 }
 
-function handleRequest(data) {
+function handleRequest_(data) {
   try {
     let response = { ok: false, msg: "Acción no reconocida." };
 
     switch (data.action) {
-      case "validate_member":        response = validateMember(data.email); break;
-      case "get_ranking":            response = getRanking(); break;
-      case "get_available_slots":    response = getAvailableSlots(data.date, data.idToken); break;
-      case "create_booking":         response = createBooking(data); break;
-      case "cancel_booking":         response = cancelBooking(data); break;
-      case "get_user_bookings":      response = getUserBookings(data); break;
-      case "notify_challenge":       response = notifyChallengeRequest(data); break;
-      case "notify_result":          response = notifyResultRequest(data); break;
-      case "notify_dispute":         response = notifyDispute(data); break;
-      case "get_challenges":         response = getChallenges(); break;
-      case "create_challenge":       response = createChallenge(data); break;
-      case "respond_challenge":      response = respondChallenge(data); break;
-      case "submit_challenge_result":  response = submitChallengeResult(data); break;
-      case "confirm_challenge_result": response = confirmChallengeResult(data); break;
-      case "dispute_challenge_result": response = disputeChallengeResult(data); break;
-      case "admin_resolve_challenge_dispute": response = adminResolveChallengeDispute(data); break;
-      case "set_challenge_walkover":   response = setChallengeWalkover(data); break;
-      case "admin_free_special_slots": response = adminFreeSpecialSlots(data); break;
-      case "admin_remove_special_slots": response = adminRemoveSpecialSlots(data); break;
-      case "get_special_dates":      response = getSpecialDatesList(); break;
-      case "get_player_rut":         response = getPlayerRut(data); break;
-      case "save_player_rut":        response = savePlayerRut(data); break;
-      case "save_league_enrollment": response = saveLeagueEnrollment(data); break;
-      case "league_propose_slots":   response = leagueProposeSlots(data); break;
-      case "league_my_proposals":    response = leagueMyProposals(data); break;
-      case "league_get_proposal":    response = leagueGetProposal(data); break;
-      case "league_accept_proposal": response = leagueAcceptProposal(data); break;
-      case "league_admin_schedule":  response = leagueAdminSchedule(data); break;
-      case "admin_cancel_booking":   response = adminCancelBooking(data); break;
-      case "league_record_result":   response = leagueRecordResult(data); break;
-      case "league_notify_postponement": response = leagueNotifyPostponement(data); break;
-      case "league_remind_result":   response = leagueRemindResult(data); break;
-      case "save_schedule_config":   response = saveScheduleConfig(data); break;
-      case "get_schedule_config":    response = getScheduleConfigPublic(data.idToken); break;
-      case "get_tournaments":        response = getTournaments(data); break;
-      case "get_tournament":         response = getTournament(data); break;
-      case "admin_save_tournament":  response = adminSaveTournament(data); break;
-      case "admin_generate_bracket": response = adminGenerateTournamentBracket(data); break;
-      case "admin_schedule_match":   response = adminScheduleTournamentMatch(data); break;
-      case "admin_record_match":     response = adminRecordTournamentMatch(data); break;
-      case "admin_delete_tournament": response = adminDeleteTournament(data); break;
-      case "admin_permanently_delete_tournament": response = adminPermanentlyDeleteTournament(data); break;
-      case "debug_firebase":         response = debugFirebaseConnection(data.email || 'gcuraqueo@uct.cl'); break;
+      case "validate_member":        response = validateMember_(data.email); break;
+      case "get_ranking":            response = getRanking_(); break;
+      case "get_available_slots":    response = getAvailableSlots_(data.date, data.idToken); break;
+      case "create_booking":         response = createBooking_(data); break;
+      case "cancel_booking":         response = cancelBooking_(data); break;
+      case "get_user_bookings":      response = getUserBookings_(data); break;
+      case "notify_challenge":       response = notifyChallengeRequest_(data); break;
+      case "get_challenges":         response = getChallenges_(); break;
+      case "create_challenge":       response = createChallenge_(data); break;
+      case "respond_challenge":      response = respondChallenge_(data); break;
+      case "submit_challenge_result":  response = submitChallengeResult_(data); break;
+      case "confirm_challenge_result": response = confirmChallengeResult_(data); break;
+      case "dispute_challenge_result": response = disputeChallengeResult_(data); break;
+      case "admin_resolve_challenge_dispute": response = adminResolveChallengeDispute_(data); break;
+      case "set_challenge_walkover":   response = setChallengeWalkover_(data); break;
+      case "admin_free_special_slots": response = adminFreeSpecialSlots_(data); break;
+      case "admin_remove_special_slots": response = adminRemoveSpecialSlots_(data); break;
+      case "get_special_dates":      response = getSpecialDatesList_(); break;
+      case "get_player_rut":         response = getPlayerRut_(data); break;
+      case "save_player_rut":        response = savePlayerRut_(data); break;
+      case "save_league_enrollment": response = saveLeagueEnrollment_(data); break;
+      case "league_propose_slots":   response = leagueProposeSlots_(data); break;
+      case "league_my_proposals":    response = leagueMyProposals_(data); break;
+      case "league_get_proposal":    response = leagueGetProposal_(data); break;
+      case "league_accept_proposal": response = leagueAcceptProposal_(data); break;
+      case "league_admin_schedule":  response = leagueAdminSchedule_(data); break;
+      case "admin_cancel_booking":   response = adminCancelBooking_(data); break;
+      case "league_record_result":   response = leagueRecordResult_(data); break;
+      case "league_notify_postponement": response = leagueNotifyPostponement_(data); break;
+      case "league_remind_result":   response = leagueRemindResult_(data); break;
+      case "save_schedule_config":   response = saveScheduleConfig_(data); break;
+      case "get_schedule_config":    response = getScheduleConfigPublic_(data.idToken); break;
+      case "get_tournaments":        response = getTournaments_(data); break;
+      case "get_tournament":         response = getTournament_(data); break;
+      case "admin_save_tournament":  response = adminSaveTournament_(data); break;
+      case "admin_generate_bracket": response = adminGenerateTournamentBracket_(data); break;
+      case "admin_schedule_match":   response = adminScheduleTournamentMatch_(data); break;
+      case "admin_record_match":     response = adminRecordTournamentMatch_(data); break;
+      case "admin_delete_tournament": response = adminDeleteTournament_(data); break;
+      case "admin_permanently_delete_tournament": response = adminPermanentlyDeleteTournament_(data); break;
       // ── Funcionarios UCT ──
-      case "admin_create_staff":     response = adminCreateStaff(data); break;
-      case "admin_list_staff":       response = adminListStaff(data); break;
-      case "admin_update_staff":     response = adminUpdateStaff(data); break;
-      case "admin_migrate_user":     response = adminMigrateUser(data); break;
-      case "update_own_staff_profile": response = updateOwnStaffProfile(data); break;
-      case "admin_retry_booking_sync": response = adminRetryBookingSync(data); break;
-      case "admin_get_booking_sync_status": response = adminGetBookingSyncStatus(data); break;
-      case "admin_migrate_calendar_bookings": response = adminMigrateCalendarBookings(data); break;
-      case "admin_get_stats":         response = adminGetStats(data); break;
-      case "admin_get_court_bookings_week": response = adminGetCourtBookingsForWeek(data); break;
+      case "admin_create_staff":     response = adminCreateStaff_(data); break;
+      case "admin_migrate_user":     response = adminMigrateUser_(data); break;
+      case "admin_get_court_bookings_week": response = adminGetCourtBookingsForWeek_(data); break;
     }
 
     return ContentService.createTextOutput(JSON.stringify(response))
@@ -231,31 +229,31 @@ function handleRequest(data) {
 // 📧 NOTIFICACIONES — DESAFÍOS
 // =======================================================
 
-function notifyChallengeRequest(data) {
-  const verifiedEmail = verifyGoogleIdToken(data && data.idToken);
-  if (!verifiedEmail || verifiedEmail !== text(data.retadorEmail).toLowerCase()) {
+function notifyChallengeRequest_(data) {
+  const verifiedEmail = verifyGoogleIdToken_(data && data.idToken);
+  if (!verifiedEmail || verifiedEmail !== text_(data.retadorEmail).toLowerCase()) {
     return { ok: false, msg: 'No tienes permiso para enviar esta invitación.' };
   }
-  return notifyChallenge(data);
+  return notifyChallenge_(data);
 }
 
-function notifyChallenge(data) {
-  const retadoEmail = text(data.retadoEmail);
-  const retadorEmail = text(data.retadorEmail);
-  const retadoNombre = text(data.retadoNombre) || 'jugador/a';
-  const retadorNombre = text(data.retadorNombre) || 'Un jugador';
-  const fecha = text(data.fecha) || 'fecha por coordinar';
-  const fechaLabel = text(data.fechaLabel) || fecha;
-  const cancha = text(data.cancha) || 'cancha por definir';
-  const slot = text(data.slot) || '';
-  const retadoTelefono = text(data.retadoTelefono);
-  const isFriendly = text(data.tipo) === 'amistoso';
-  const isLeague = text(data.tipo) === 'liga';
+function notifyChallenge_(data) {
+  const retadoEmail = text_(data.retadoEmail);
+  const retadorEmail = text_(data.retadorEmail);
+  const retadoNombre = text_(data.retadoNombre) || 'jugador/a';
+  const retadorNombre = text_(data.retadorNombre) || 'Un jugador';
+  const fecha = text_(data.fecha) || 'fecha por coordinar';
+  const fechaLabel = text_(data.fechaLabel) || fecha;
+  const cancha = text_(data.cancha) || 'cancha por definir';
+  const slot = text_(data.slot) || '';
+  const retadoTelefono = text_(data.retadoTelefono);
+  const isFriendly = text_(data.tipo) === 'amistoso';
+  const isLeague = text_(data.tipo) === 'liga';
 
   if (!retadoEmail) return { ok: false, msg: 'Correo del jugador retado no proporcionado.' };
 
-  const calendarResult = createChallengeCalendarInvite({
-    challengeId: text(data.id || data.challengeId),
+  const calendarResult = createChallengeCalendarInvite_({
+    challengeId: text_(data.id || data.challengeId),
     retadorNombre: retadorNombre,
     retadorEmail: retadorEmail,
     retadoNombre: retadoNombre,
@@ -264,9 +262,9 @@ function notifyChallenge(data) {
     fechaLabel: fechaLabel,
     slot: slot,
     cancha: cancha,
-    courtId: text(data.courtId),
-    bookingId: text(data.bookingId),
-    tipo: text(data.tipo)
+    courtId: text_(data.courtId),
+    bookingId: text_(data.bookingId),
+    tipo: text_(data.tipo)
   });
 
   const rankingUrl = 'https://uctenis.github.io/reservas-canchas/ranking.html';
@@ -383,15 +381,15 @@ function notifyChallenge(data) {
 /**
  * Correo doble: uno personalizado al ganador (¡felicitaciones!) y otro al perdedor.
  */
-function notifyResult(data) {
-  const ganadorNombre = text(data.ganadorNombre) || 'El ganador';
-  const ganadorEmail = text(data.ganadorEmail);
-  const perdedorNombre = text(data.perdedorNombre) || 'El perdedor';
-  const perdedorEmail = text(data.perdedorEmail);
-  const marcador = text(data.marcador) || 'sin marcador';
-  const fecha = text(data.fecha) || '';
-  const cancha = text(data.cancha) || '';
-  const isLeague = text(data.tipo) === 'liga';
+function notifyResult_(data) {
+  const ganadorNombre = text_(data.ganadorNombre) || 'El ganador';
+  const ganadorEmail = text_(data.ganadorEmail);
+  const perdedorNombre = text_(data.perdedorNombre) || 'El perdedor';
+  const perdedorEmail = text_(data.perdedorEmail);
+  const marcador = text_(data.marcador) || 'sin marcador';
+  const fecha = text_(data.fecha) || '';
+  const cancha = text_(data.cancha) || '';
+  const isLeague = text_(data.tipo) === 'liga';
   const matchLabel = isLeague ? 'partido de liga' : 'desafío';
 
   if (!perdedorEmail && !ganadorEmail) return { ok: false, msg: 'Correos de los jugadores no proporcionados.' };
@@ -464,27 +462,18 @@ function notifyResult(data) {
   return { ok: ok, emails: deliveries, msg: ok ? 'Resultado notificado a ambos jugadores.' : 'El resultado se guardó, pero falló uno de los correos.' };
 }
 
-function notifyResultRequest(data) {
-  const found = findChallengeRow(text(data.challengeId || data.id));
-  if (!found) return { ok: false, msg: 'Desafío no encontrado.' };
-  const challenge = challengeFromRow(found.sheet.getRange(found.rowNumber, 1, 1, 30).getValues()[0]);
-  const authorization = authorizeChallengeParticipant(data, challenge);
-  if (!authorization.ok) return authorization;
-  return notifyResult(data);
-}
-
 /**
  * Notifica a los admins cuando se disputa un resultado.
  * También notifica al jugador que ingresó el marcador (el contrario del disputante).
  */
-function notifyDispute(data) {
-  const challengeId = text(data.challengeId);
-  const disputanteNombre = text(data.disputanteNombre) || 'Un jugador';
-  const disputanteEmail = text(data.disputanteEmail);
-  const contrarioNombre = text(data.contrarioNombre) || 'su oponente';
-  const contrarioEmail = text(data.contrarioEmail);
-  const marcador = text(data.marcador) || 'sin marcador';
-  const fecha = text(data.fecha) || '';
+function notifyDispute_(data) {
+  const challengeId = text_(data.challengeId);
+  const disputanteNombre = text_(data.disputanteNombre) || 'Un jugador';
+  const disputanteEmail = text_(data.disputanteEmail);
+  const contrarioNombre = text_(data.contrarioNombre) || 'su oponente';
+  const contrarioEmail = text_(data.contrarioEmail);
+  const marcador = text_(data.marcador) || 'sin marcador';
+  const fecha = text_(data.fecha) || '';
 
   const adminEmails = (CONFIG.ADMINS.emails || []).filter(Boolean).join(',');
   if (!adminEmails) return { ok: false, msg: 'No hay correos de administrador configurados.' };
@@ -549,16 +538,16 @@ function notifyDispute(data) {
 /**
  * Notifica al retador cuando el retado acepta o rechaza su desafío.
  */
-function notifyChallengeResponse(challenge, nuevoStatus) {
-  const retadorEmail = text(challenge.retadorEmail);
+function notifyChallengeResponse_(challenge, nuevoStatus) {
+  const retadorEmail = text_(challenge.retadorEmail);
   if (!retadorEmail) return;
-  const retadorNombre = text(challenge.retadorNombre) || 'jugador';
-  const retadoNombre = text(challenge.retadoNombre) || 'tu rival';
-  const fecha = text(challenge.fecha) || '';
-  const cancha = text(challenge.cancha) || '';
-  const slot = text(challenge.slot) || '';
-  const isFriendly = text(challenge.tipo) === 'amistoso';
-  const isLeague = text(challenge.tipo) === 'liga';
+  const retadorNombre = text_(challenge.retadorNombre) || 'jugador';
+  const retadoNombre = text_(challenge.retadoNombre) || 'tu rival';
+  const fecha = text_(challenge.fecha) || '';
+  const cancha = text_(challenge.cancha) || '';
+  const slot = text_(challenge.slot) || '';
+  const isFriendly = text_(challenge.tipo) === 'amistoso';
+  const isLeague = text_(challenge.tipo) === 'liga';
   const tipoLabel = isLeague ? 'partido de liga' : (isFriendly ? 'amistoso' : 'desafío');
   const aceptado = nuevoStatus === 'aceptado';
   const RANKING_URL = 'https://uctenis.github.io/reservas-canchas/ranking.html#desafios';
@@ -611,8 +600,8 @@ function notifyChallengeResponse(challenge, nuevoStatus) {
  * groupId compartido por todas las filas (fecha × cancha) que crea, para
  * poder mostrarlas como un solo período y borrarlas de una vez.
  */
-function adminFreeSpecialSlots(data) {
-  if (!isAdminRequest(data)) {
+function adminFreeSpecialSlots_(data) {
+  if (!isAdminRequest_(data)) {
     return { ok: false, msg: 'Acceso reservado al administrador.' };
   }
 
@@ -621,8 +610,8 @@ function adminFreeSpecialSlots(data) {
     return { ok: false, msg: 'Debes proporcionar al menos una cancha.' };
   }
 
-  const fechaInicio = normalizeAdminDateInput(data.fechaInicio || data.fecha);
-  const fechaFin = normalizeAdminDateInput(data.fechaFin || data.fecha);
+  const fechaInicio = normalizeAdminDateInput_(data.fechaInicio || data.fecha);
+  const fechaFin = normalizeAdminDateInput_(data.fechaFin || data.fecha);
   if (!fechaInicio || !/^\d{4}-\d{2}-\d{2}$/.test(fechaInicio) || !fechaFin || !/^\d{4}-\d{2}-\d{2}$/.test(fechaFin)) {
     return { ok: false, msg: 'Fecha inválida. Usa formato YYYY-MM-DD.' };
   }
@@ -638,10 +627,10 @@ function adminFreeSpecialSlots(data) {
     return { ok: false, msg: 'El rango no puede superar los 60 días.' };
   }
 
-  const tipo = text(data.type) === 'closed' ? 'closed' : 'all_day';
-  const desc = text(data.desc);
+  const tipo = text_(data.type) === 'closed' ? 'closed' : 'all_day';
+  const desc = text_(data.desc);
   const groupId = 'sp_' + new Date().getTime().toString(36) + '_' + Math.random().toString(36).slice(2, 8);
-  const calendarEvents = createSpecialPeriodCalendarEvents({ groupId, courts, tipo, desc, fechaInicio, fechaFin });
+  const calendarEvents = createSpecialPeriodCalendarEvents_({ groupId, courts, tipo, desc, fechaInicio, fechaFin });
 
   const ss = SpreadsheetApp.openById(CONFIG.SHEET_MIEMBROS_ID);
   let sheet = ss.getSheetByName('horarios_especiales');
@@ -666,10 +655,10 @@ function adminFreeSpecialSlots(data) {
   const existing = sheet.getLastRow() > 1 ? sheet.getRange(2, 1, sheet.getLastRow() - 1, 5).getValues() : [];
   const existingIndex = {};
   existing.forEach(function(row, i) {
-    existingIndex[dateCellToStr(row[0], ss) + '|' + text(row[1])] = i + 2; // número real de fila en la hoja
+    existingIndex[dateCellToStr_(row[0], ss) + '|' + text_(row[1])] = i + 2; // número real de fila en la hoja
   });
 
-  const validCourts = courts.map(text).filter(Boolean);
+  const validCourts = courts.map(text_).filter(Boolean);
   const rowsToAppend = [];
   let updated = 0;
 
@@ -699,14 +688,14 @@ function adminFreeSpecialSlots(data) {
   return { ok: true, saved: updated + rowsToAppend.length, groupId: groupId, dias: totalDays, calendar: calendarEvents };
 }
 
-function normalizeAdminDateInput(value) {
-  const raw = text(value);
+function normalizeAdminDateInput_(value) {
+  const raw = text_(value);
   if (/^\d{4}-\d{2}-\d{2}$/.test(raw)) return raw;
   const match = raw.match(/^(\d{2})-(\d{2})-(\d{4})$/);
   return match ? match[3] + '-' + match[2] + '-' + match[1] : raw;
 }
 
-function createSpecialPeriodCalendarEvents(period) {
+function createSpecialPeriodCalendarEvents_(period) {
   const result = {};
   let calendar;
   try { calendar = CalendarApp.getCalendarById(CONFIG.MAIN_CALENDAR_ID); } catch (error) {
@@ -718,9 +707,9 @@ function createSpecialPeriodCalendarEvents(period) {
   const endExclusive = new Date(period.fechaFin + 'T00:00:00Z');
   endExclusive.setUTCDate(endExclusive.getUTCDate() + 1);
   const typeLabel = period.tipo === 'closed' ? 'CERRADO' : 'DISPONIBILIDAD ESPECIAL';
-  const courtList = Array.isArray(period.courts) ? period.courts.map(text).filter(Boolean) : [];
+  const courtList = Array.isArray(period.courts) ? period.courts.map(text_).filter(Boolean) : [];
   courtList.forEach(function(courtId) {
-    const courtName = getCourtName(courtId);
+    const courtName = getCourtName_(courtId);
     const title = '[' + courtName + '] ' + typeLabel + ' - UCTenis';
     const description = [
       'Bloqueo administrativo de disponibilidad UCTenis.',
@@ -741,7 +730,7 @@ function createSpecialPeriodCalendarEvents(period) {
 }
 
 // Evento creado por createSpecialPeriodCalendarEvents (ver su descripción)
-function isSpecialPeriodMirrorEvent(event) {
+function isSpecialPeriodMirrorEvent_(event) {
   try {
     return (event.getDescription() || '').toLowerCase().indexOf('bloqueo administrativo de disponibilidad uctenis') >= 0;
   } catch (e) {
@@ -752,7 +741,7 @@ function isSpecialPeriodMirrorEvent(event) {
 // Borra del calendario todos los eventos de un período especial buscándolos
 // por su "Grupo:" en la descripción; cubre los que no quedaron registrados
 // en la planilla (columna calendarEventIds vacía).
-function deleteSpecialPeriodEventsByGroup(groupId, fechaInicio, fechaFin) {
+function deleteSpecialPeriodEventsByGroup_(groupId, fechaInicio, fechaFin) {
   if (!groupId || !fechaInicio || !fechaFin) return 0;
   let removed = 0;
   try {
@@ -762,7 +751,7 @@ function deleteSpecialPeriodEventsByGroup(groupId, fechaInicio, fechaFin) {
     start.setUTCDate(start.getUTCDate() - 1);
     const end = new Date(fechaFin + 'T00:00:00Z');
     end.setUTCDate(end.getUTCDate() + 2);
-    const marker = 'grupo: ' + text(groupId).toLowerCase();
+    const marker = 'grupo: ' + text_(groupId).toLowerCase();
     calendar.getEvents(start, end).forEach(function(event) {
       if ((event.getDescription() || '').toLowerCase().indexOf(marker) < 0) return;
       try { event.deleteEvent(); removed++; } catch (e) { console.warn('No se pudo borrar evento de período:', e.message); }
@@ -773,8 +762,8 @@ function deleteSpecialPeriodEventsByGroup(groupId, fechaInicio, fechaFin) {
   return removed;
 }
 
-function deleteSpecialPeriodCalendarEvents(eventIds) {
-  String(eventIds || '').split(',').map(text).filter(Boolean).forEach(function(eventId) {
+function deleteSpecialPeriodCalendarEvents_(eventIds) {
+  String(eventIds || '').split(',').map(text_).filter(Boolean).forEach(function(eventId) {
     try {
       const calendar = CalendarApp.getCalendarById(CONFIG.MAIN_CALENDAR_ID);
       const event = calendar && calendar.getEventById(eventId);
@@ -787,16 +776,16 @@ function deleteSpecialPeriodCalendarEvents(eventIds) {
 
 /** Elimina un período completo (por groupId) o, para entradas antiguas sin
  * groupId, una sola fila puntual (fecha + cancha). */
-function adminRemoveSpecialSlots(data) {
-  if (!isAdminRequest(data)) return { ok: false, msg: 'Acceso reservado al administrador.' };
+function adminRemoveSpecialSlots_(data) {
+  if (!isAdminRequest_(data)) return { ok: false, msg: 'Acceso reservado al administrador.' };
 
   const ss = SpreadsheetApp.openById(CONFIG.SHEET_MIEMBROS_ID);
   const sheet = ss.getSheetByName('horarios_especiales');
   if (!sheet) return { ok: true, removed: 0 };
 
-  const groupId = text(data.groupId);
-  const fecha = text(data.fecha);
-  const courtId = text(data.courtId);
+  const groupId = text_(data.groupId);
+  const fecha = text_(data.fecha);
+  const courtId = text_(data.courtId);
   if (!groupId && (!fecha || !courtId)) {
     return { ok: false, msg: 'Se requiere groupId, o fecha y cancha.' };
   }
@@ -807,10 +796,10 @@ function adminRemoveSpecialSlots(data) {
   let firstDate = '', lastDate = '';
   for (let i = values.length - 1; i >= 1; i--) {
     const matches = groupId
-      ? text(values[i][4]) === groupId
-      : (dateCellToStr(values[i][0], ss) === fecha && text(values[i][1]) === courtId);
+      ? text_(values[i][4]) === groupId
+      : (dateCellToStr_(values[i][0], ss) === fecha && text_(values[i][1]) === courtId);
     if (matches) {
-      const rowDate = dateCellToStr(values[i][0], ss);
+      const rowDate = dateCellToStr_(values[i][0], ss);
       if (rowDate && (!firstDate || rowDate < firstDate)) firstDate = rowDate;
       if (rowDate && (!lastDate || rowDate > lastDate)) lastDate = rowDate;
       if (values[i][5]) eventIds.push(values[i][5]);
@@ -818,8 +807,8 @@ function adminRemoveSpecialSlots(data) {
       removed++;
     }
   }
-  eventIds.forEach(function(ids) { deleteSpecialPeriodCalendarEvents(ids); });
-  if (groupId) deleteSpecialPeriodEventsByGroup(groupId, firstDate, lastDate);
+  eventIds.forEach(function(ids) { deleteSpecialPeriodCalendarEvents_(ids); });
+  if (groupId) deleteSpecialPeriodEventsByGroup_(groupId, firstDate, lastDate);
   return { ok: true, removed: removed };
 }
 
@@ -829,7 +818,7 @@ function adminRemoveSpecialSlots(data) {
  * antiguas sin groupId (de antes de este cambio) se muestran cada una como
  * su propio período de 1 día.
  */
-function getSpecialDatesList() {
+function getSpecialDatesList_() {
   const ss = SpreadsheetApp.openById(CONFIG.SHEET_MIEMBROS_ID);
   const sheet = ss.getSheetByName('horarios_especiales');
   if (!sheet || sheet.getLastRow() < 2) return { ok: true, periods: [] };
@@ -839,12 +828,12 @@ function getSpecialDatesList() {
   let ungroupedCounter = 0;
 
   values.forEach(function(row) {
-    const fecha = dateCellToStr(row[0], ss);
-    const courtId = text(row[1]);
+    const fecha = dateCellToStr_(row[0], ss);
+    const courtId = text_(row[1]);
     if (!fecha || !courtId) return;
-    const tipo = text(row[2]);
-    const desc = text(row[3]);
-    const groupId = text(row[4]) || ('_ug_' + (ungroupedCounter++) + '_' + fecha + '_' + courtId);
+    const tipo = text_(row[2]);
+    const desc = text_(row[3]);
+    const groupId = text_(row[4]) || ('_ug_' + (ungroupedCounter++) + '_' + fecha + '_' + courtId);
 
     if (!groups[groupId]) {
       groups[groupId] = { groupId: groupId, fechaInicio: fecha, fechaFin: fecha, tipo: tipo, desc: desc, courts: [] };
@@ -866,30 +855,30 @@ function getSpecialDatesList() {
 // 📅 INVITACIÓN CALENDAR PARA DESAFÍOS
 // =======================================================
 
-function createChallengeCalendarInvite(data) {
-  const fecha = text(data.fecha);
+function createChallengeCalendarInvite_(data) {
+  const fecha = text_(data.fecha);
   if (!fecha || !/^\d{4}-\d{2}-\d{2}$/.test(fecha)) {
     return { ok: false, msg: 'Fecha no valida.' };
   }
 
   try {
-    const slot = text(data.slot);
-    const guestList = [text(data.retadorEmail), text(data.retadoEmail)].filter(Boolean);
+    const slot = text_(data.slot);
+    const guestList = [text_(data.retadorEmail), text_(data.retadoEmail)].filter(Boolean);
     const guests = guestList.join(',');
-    const isFriendly = text(data.tipo) === 'amistoso';
-    const isLeague = text(data.tipo) === 'liga';
+    const isFriendly = text_(data.tipo) === 'amistoso';
+    const isLeague = text_(data.tipo) === 'liga';
     // Igual que en detectCourtFromEvent: si no llega courtId, jamás asumir
     // una cancha CEC (bloqueadas por mal estado) — el fallback es cjp1.
-    const isElsewhere = text(data.courtId).toLowerCase() === 'otro' || (!text(data.courtId) && text(data.cancha) && !/cjp|cec/i.test(text(data.cancha)));
-    const courtKey = isElsewhere ? 'otro' : text(data.courtId || (data.cancha && data.cancha.toLowerCase().includes('cec') ? 'cec1' : 'cjp1'));
-    const courtName = isElsewhere ? (text(data.cancha) || getCourtName('otro')) : getCourtName(courtKey);
-    const title = '[' + courtName + '] ' + (isLeague ? 'Partido de liga UCTenis: ' : (isFriendly ? 'Partido amistoso UCTenis: ' : 'Desafio ranking UCTenis: ')) + text(data.retadorNombre) + ' vs ' + text(data.retadoNombre);
+    const isElsewhere = text_(data.courtId).toLowerCase() === 'otro' || (!text_(data.courtId) && text_(data.cancha) && !/cjp|cec/i.test(text_(data.cancha)));
+    const courtKey = isElsewhere ? 'otro' : text_(data.courtId || (data.cancha && data.cancha.toLowerCase().includes('cec') ? 'cec1' : 'cjp1'));
+    const courtName = isElsewhere ? (text_(data.cancha) || getCourtName_('otro')) : getCourtName_(courtKey);
+    const title = '[' + courtName + '] ' + (isLeague ? 'Partido de liga UCTenis: ' : (isFriendly ? 'Partido amistoso UCTenis: ' : 'Desafio ranking UCTenis: ')) + text_(data.retadorNombre) + ' vs ' + text_(data.retadoNombre);
     const description = [
       isLeague ? 'Partido del Campeonato de Liga UCTenis.' : (isFriendly ? 'Partido amistoso UCTenis.' : 'Desafio de ranking UCTenis.'),
       'Cancha: ' + courtName + ' (' + courtKey + ')',
-      'Organizador: ' + text(data.retadorNombre) + ' <' + text(data.retadorEmail) + '>',
-      'Invitado: ' + text(data.retadoNombre) + ' <' + text(data.retadoEmail) + '>',
-      'Fecha: ' + (text(data.fechaLabel) || fecha),
+      'Organizador: ' + text_(data.retadorNombre) + ' <' + text_(data.retadorEmail) + '>',
+      'Invitado: ' + text_(data.retadoNombre) + ' <' + text_(data.retadoEmail) + '>',
+      'Fecha: ' + (text_(data.fechaLabel) || fecha),
       slot ? 'Hora: ' + slot : '',
       '',
       isFriendly
@@ -901,19 +890,19 @@ function createChallengeCalendarInvite(data) {
 
     // La reserva de cancha es la cita principal. Se reutiliza y se agregan
     // ambos jugadores como invitados, evitando dos eventos para el retador.
-    const bookingId = text(data.bookingId);
-    const courtId = text(data.courtId);
+    const bookingId = text_(data.bookingId);
+    const courtId = text_(data.courtId);
     if (bookingId) {
-      const stored = getBookingDocument(bookingId);
+      const stored = getBookingDocument_(bookingId);
       if (!stored.ok) throw new Error(stored.msg || 'No se pudo comprobar la reserva asociada.');
       if (stored.ok && stored.booking) {
         const booking = stored.booking;
         booking.guestEmails = guestList;
-        booking.challengeId = text(data.challengeId);
+        booking.challengeId = text_(data.challengeId);
         booking.matchType = isLeague ? 'liga' : (isFriendly ? 'amistoso' : 'ranking');
         booking.matchTitle = title;
         booking.updatedAt = new Date().toISOString();
-        const bookingSaved = saveBookingDocument(booking);
+        const bookingSaved = saveBookingDocument_(booking);
         if (!bookingSaved.ok) throw new Error(bookingSaved.msg || 'No se pudieron asociar los invitados a la reserva.');
 
         const calId = CONFIG.MAIN_CALENDAR_ID || CONFIG.CALENDARS[booking.courtId] || CONFIG.CALENDARS['cec1'];
@@ -942,7 +931,7 @@ function createChallengeCalendarInvite(data) {
           booking.calendarEventId = '';
           booking.syncError = 'La cita Calendar asociada no fue encontrada; se recreará automáticamente.';
           booking.updatedAt = new Date().toISOString();
-          const retrySaved = saveBookingDocument(booking);
+          const retrySaved = saveBookingDocument_(booking);
           if (!retrySaved.ok) throw new Error(retrySaved.msg || booking.syncError);
           return { ok: true, pending: true, eventId: '', calendarId: booking.courtId, reusedBooking: true };
         }
@@ -974,7 +963,7 @@ function createChallengeCalendarInvite(data) {
       const end = new Date(start.getTime() + 90 * 60 * 1000);
       event = calendar.createEvent(title, start, end, {
         description: description,
-        location: text(data.cancha),
+        location: text_(data.cancha),
         guests: guests,
         sendInvites: true
       });
@@ -983,7 +972,7 @@ function createChallengeCalendarInvite(data) {
       const date = new Date(dateParts[0], dateParts[1] - 1, dateParts[2]);
       event = calendar.createAllDayEvent(title, date, {
         description: description,
-        location: text(data.cancha),
+        location: text_(data.cancha),
         guests: guests,
         sendInvites: true
       });
@@ -1010,8 +999,8 @@ const CHALLENGE_ACTIVE_STATUSES = ['pendiente', 'aceptado', 'resultado_pendiente
 const CHALLENGE_HISTORY_STATUSES = ['completado', 'wo_retador', 'wo_retado', 'vencido', 'rechazado'];
 const CHALLENGE_OFFICIAL_STATUSES = CHALLENGE_ACTIVE_STATUSES.concat(CHALLENGE_HISTORY_STATUSES);
 
-function challengeTime(value) {
-  const raw = text(value);
+function challengeTime_(value) {
+  const raw = text_(value);
   if (!raw) return 0;
   const time = new Date(raw).getTime();
   return isNaN(time) ? 0 : time;
@@ -1023,38 +1012,38 @@ function challengeTime(value) {
  * no la tengan — el resguardo es sólo para evitar reportar/confirmar un
  * resultado o W.O. antes de que el partido pueda haber ocurrido.
  */
-function challengeMatchTimeHasPassed(challenge) {
-  const fecha = text(challenge && challenge.fecha);
+function challengeMatchTimeHasPassed_(challenge) {
+  const fecha = text_(challenge && challenge.fecha);
   if (!fecha) return true;
   try {
-    const slot = text(challenge.slot) || '23:59';
-    return Date.now() >= makeLocalDate(fecha, slot).getTime();
+    const slot = text_(challenge.slot) || '23:59';
+    return Date.now() >= makeLocalDate_(fecha, slot).getTime();
   } catch (e) {
     return true;
   }
 }
 
-function isChallengeResultDisputed(challenge) {
+function isChallengeResultDisputed_(challenge) {
   return Boolean(
     challenge &&
     (challenge.resultadoReclamado === true ||
      challenge.resultadoReclamado === 'true' ||
-     text(challenge.reclamoResultado))
+     text_(challenge.reclamoResultado))
   );
 }
 
-function isActiveChallengeStatus(status) {
-  return CHALLENGE_ACTIVE_STATUSES.indexOf(text(status)) >= 0;
+function isActiveChallengeStatus_(status) {
+  return CHALLENGE_ACTIVE_STATUSES.indexOf(text_(status)) >= 0;
 }
 
-function authorizeChallengeParticipant(data, challenge) {
-  const verifiedEmail = verifyGoogleIdToken(data && data.idToken);
+function authorizeChallengeParticipant_(data, challenge) {
+  const verifiedEmail = verifyGoogleIdToken_(data && data.idToken);
   if (!verifiedEmail) return { ok: false, msg: 'Tu sesión de Google venció.' };
-  if (verifiedEmail === text(challenge.retadorEmail).toLowerCase() ||
-      verifiedEmail === text(challenge.retadoEmail).toLowerCase() ||
-      isAdminRequest(data) ||
+  if (verifiedEmail === text_(challenge.retadorEmail).toLowerCase() ||
+      verifiedEmail === text_(challenge.retadoEmail).toLowerCase() ||
+      isAdminRequest_(data) ||
       // La comisión de la liga puede confirmar resultados de partidos de liga.
-      (text(challenge.tipo) === 'liga' && isLeagueAdminRequest(data && data.idToken))) {
+      (text_(challenge.tipo) === 'liga' && isLeagueAdminRequest_(data && data.idToken))) {
     return { ok: true, email: verifiedEmail };
   }
   return { ok: false, msg: 'No perteneces a este partido.' };
@@ -1064,16 +1053,16 @@ function authorizeChallengeParticipant(data, challenge) {
 // 🏆 DESAFÍOS — CRUD
 // =======================================================
 
-function getChallenges() {
-  const sheet = getChallengesSheet();
+function getChallenges_() {
+  const sheet = getChallengesSheet_();
   const values = sheet.getDataRange().getValues();
   const challenges = [];
 
   for (let i = 1; i < values.length; i++) {
     const row = values[i];
-    if (!text(row[0])) continue;
-    let challenge = challengeFromRow(row);
-    const rowStatus = text(row[10]);
+    if (!text_(row[0])) continue;
+    let challenge = challengeFromRow_(row);
+    const rowStatus = text_(row[10]);
 
     if (challenge.status !== rowStatus) {
       const updatedAt = challenge.actualizado || new Date().toISOString();
@@ -1082,7 +1071,7 @@ function getChallenges() {
       sheet.getRange(i + 1, 15).setValue(updatedAt);
       if (challenge.fechaConfirmacion) sheet.getRange(i + 1, 24).setValue(challenge.fechaConfirmacion);
       if (challenge.confirmadoPor) sheet.getRange(i + 1, 25).setValue(challenge.confirmadoPor);
-      updateChallengeInFirebase(challenge.id, challengeResultFields(challenge));
+      updateChallengeInFirebase_(challenge.id, challengeResultFields_(challenge));
 
       if (challenge.status === 'completado' && rowStatus === 'resultado_pendiente' && !challenge.rankingAplicado) {
         // El ciclo leer-modificar-escribir de applyChallengeResultToRanking
@@ -1096,9 +1085,9 @@ function getChallenges() {
         try {
           // Se relee el estado del "aplicado" bajo el lock por si otro
           // proceso ya lo resolvió mientras se esperaba el candado.
-          const rankingAplicadoNow = text(sheet.getRange(i + 1, 30).getValue());
+          const rankingAplicadoNow = text_(sheet.getRange(i + 1, 30).getValue());
           if (!rankingAplicadoNow) {
-            const rankingUpdate = applyChallengeResultToRanking(challenge);
+            const rankingUpdate = applyChallengeResultToRanking_(challenge);
             if (rankingUpdate.ok) {
               const appliedAt = new Date().toISOString();
               sheet.getRange(i + 1, 30).setValue(appliedAt);
@@ -1118,7 +1107,7 @@ function getChallenges() {
         // bloqueado indefinidamente pese a que el partido nunca se aceptó.
         try {
           if (challenge.bookingId && challenge.courtId) {
-            releaseChallengeBooking(challenge.bookingId, challenge.courtId);
+            releaseChallengeBooking_(challenge.bookingId, challenge.courtId);
           }
         } catch (e) {
           console.warn('Error liberando cancha de desafío vencido: ' + e.message);
@@ -1142,16 +1131,16 @@ function getChallenges() {
               challenge.actualizado = new Date().toISOString();
               sheet.getRange(i + 1, 11).setValue('aceptado');
               sheet.getRange(i + 1, 15).setValue(challenge.actualizado);
-              updateChallengeInFirebase(challenge.id, { status: 'aceptado', actualizado: challenge.actualizado });
+              updateChallengeInFirebase_(challenge.id, { status: 'aceptado', actualizado: challenge.actualizado });
             } else if (status === CalendarApp.GuestStatus.NO) {
               challenge.status = 'rechazado';
               challenge.actualizado = new Date().toISOString();
               sheet.getRange(i + 1, 11).setValue('rechazado');
               sheet.getRange(i + 1, 15).setValue(challenge.actualizado);
-              updateChallengeInFirebase(challenge.id, { status: 'rechazado', actualizado: challenge.actualizado });
+              updateChallengeInFirebase_(challenge.id, { status: 'rechazado', actualizado: challenge.actualizado });
               try {
                 if (challenge.bookingId && challenge.courtId) {
-                  releaseChallengeBooking(challenge.bookingId, challenge.courtId);
+                  releaseChallengeBooking_(challenge.bookingId, challenge.courtId);
                 }
               } catch (e) {
                 console.warn('Error deleting booking event on calendar reject: ' + e.message);
@@ -1170,57 +1159,57 @@ function getChallenges() {
   return { ok: true, challenges: challenges };
 }
 
-function createChallenge(data) {
-  const verifiedEmail = verifyGoogleIdToken(data && data.idToken);
-  const actorMatchesChallenger = verifiedEmail === text(data.retadorEmail).toLowerCase();
-  const isVerifiedAdmin = verifiedEmail && !actorMatchesChallenger && isAdminRequest(data);
+function createChallenge_(data) {
+  const verifiedEmail = verifyGoogleIdToken_(data && data.idToken);
+  const actorMatchesChallenger = verifiedEmail === text_(data.retadorEmail).toLowerCase();
+  const isVerifiedAdmin = verifiedEmail && !actorMatchesChallenger && isAdminRequest_(data);
   if (!verifiedEmail || (!actorMatchesChallenger && !isVerifiedAdmin)) {
     return { ok: false, msg: 'Tu sesión no coincide con el jugador que crea el partido.' };
   }
-  const sheet = getChallengesSheet();
-  const id = text(data.id) || Utilities.getUuid();
+  const sheet = getChallengesSheet_();
+  const id = text_(data.id) || Utilities.getUuid();
   const now = new Date().toISOString();
   const challenge = {
     id: id,
-    retadorId: text(data.retadorId),
-    retadorNombre: text(data.retadorNombre),
-    retadorEmail: text(data.retadorEmail),
-    retadoId: text(data.retadoId),
-    retadoNombre: text(data.retadoNombre),
-    retadoEmail: text(data.retadoEmail),
-    genero: text(data.genero),
-    fecha: text(data.fecha),
-    cancha: text(data.cancha),
-    status: text(data.status) || 'pendiente',
-    marcador: text(data.marcador) || '',
-    ganadorId: text(data.ganadorId) || '',
+    retadorId: text_(data.retadorId),
+    retadorNombre: text_(data.retadorNombre),
+    retadorEmail: text_(data.retadorEmail),
+    retadoId: text_(data.retadoId),
+    retadoNombre: text_(data.retadoNombre),
+    retadoEmail: text_(data.retadoEmail),
+    genero: text_(data.genero),
+    fecha: text_(data.fecha),
+    cancha: text_(data.cancha),
+    status: text_(data.status) || 'pendiente',
+    marcador: text_(data.marcador) || '',
+    ganadorId: text_(data.ganadorId) || '',
     creado: now,
     actualizado: now,
-    slot: text(data.slot),
-    courtId: text(data.courtId),
+    slot: text_(data.slot),
+    courtId: text_(data.courtId),
     eventId: '',
-    bookingId: text(data.bookingId),
-    tipo: text(data.tipo) || 'ranking',
-    fechaResultado: text(data.fechaResultado),
-    resultadoIngresadoPor: text(data.resultadoIngresadoPor),
-    resultadoIngresadoPorEmail: text(data.resultadoIngresadoPorEmail),
-    fechaConfirmacion: text(data.fechaConfirmacion),
-    confirmadoPor: text(data.confirmadoPor),
+    bookingId: text_(data.bookingId),
+    tipo: text_(data.tipo) || 'ranking',
+    fechaResultado: text_(data.fechaResultado),
+    resultadoIngresadoPor: text_(data.resultadoIngresadoPor),
+    resultadoIngresadoPorEmail: text_(data.resultadoIngresadoPorEmail),
+    fechaConfirmacion: text_(data.fechaConfirmacion),
+    confirmadoPor: text_(data.confirmadoPor),
     resultadoReclamado: data.resultadoReclamado === true || data.resultadoReclamado === 'true',
-    reclamoResultado: text(data.reclamoResultado),
-    fechaReclamo: text(data.fechaReclamo),
-    reclamadoPor: text(data.reclamadoPor),
-    rankingAplicado: text(data.rankingAplicado)
+    reclamoResultado: text_(data.reclamoResultado),
+    fechaReclamo: text_(data.fechaReclamo),
+    reclamadoPor: text_(data.reclamadoPor),
+    rankingAplicado: text_(data.rankingAplicado)
   };
-  normalizeChallengeCompletion(challenge);
+  normalizeChallengeCompletion_(challenge);
 
-  const rulesCheck = validateChallengeCreation(challenge);
+  const rulesCheck = validateChallengeCreation_(challenge);
   if (!rulesCheck.ok) return rulesCheck;
 
   let notificationResult = { ok: true, skipped: true };
   try {
     if (challenge.status !== 'completado' && challenge.retadoEmail) {
-      notificationResult = notifyChallenge(challenge);
+      notificationResult = notifyChallenge_(challenge);
       if (!notificationResult.ok) {
         return { ok: false, msg: notificationResult.msg || 'No se pudo notificar al jugador invitado.', notification: notificationResult };
       }
@@ -1232,7 +1221,7 @@ function createChallenge(data) {
     return { ok: false, msg: 'No se pudo enviar la invitación: ' + mailError.message };
   }
 
-  sheet.appendRow(challengeToRow(challenge));
+  sheet.appendRow(challengeToRow_(challenge));
 
   if (challenge.status === 'completado') {
     // Mismo LockService que usan confirmChallengeResult/setChallengeWalkover:
@@ -1242,23 +1231,23 @@ function createChallenge(data) {
     const rankingLock = LockService.getScriptLock();
     rankingLock.waitLock(15000);
     try {
-      const rankingUpdate = applyChallengeResultToRanking(challenge);
+      const rankingUpdate = applyChallengeResultToRanking_(challenge);
       if (rankingUpdate.ok) {
         const appliedAt = new Date().toISOString();
         challenge.rankingAplicado = appliedAt;
-        const appended = findChallengeRow(challenge.id);
-        if (appended) setChallengeRowPatch(appended.sheet, appended.rowNumber, { rankingAplicado: appliedAt });
+        const appended = findChallengeRow_(challenge.id);
+        if (appended) setChallengeRowPatch_(appended.sheet, appended.rowNumber, { rankingAplicado: appliedAt });
       }
     } finally {
       rankingLock.releaseLock();
     }
   }
 
-  return { ok: true, challenge: publicChallenge(challenge), notification: notificationResult };
+  return { ok: true, challenge: publicChallenge_(challenge), notification: notificationResult };
 }
 
-function respondChallenge(data) {
-  const found = findChallengeRow(text(data.id));
+function respondChallenge_(data) {
+  const found = findChallengeRow_(text_(data.id));
   if (!found) return { ok: false, msg: 'Desafío no encontrado.' };
 
   let status = 'rechazado';
@@ -1268,33 +1257,33 @@ function respondChallenge(data) {
     status = 'aceptado';
   }
 
-  const challenge = challengeFromRow(found.sheet.getRange(found.rowNumber, 1, 1, 30).getValues()[0]);
-  const verifiedEmail = verifyGoogleIdToken(data && data.idToken);
-  const actorMatchesInvitedPlayer = verifiedEmail === text(challenge.retadoEmail).toLowerCase();
-  const isVerifiedAdmin = verifiedEmail && !actorMatchesInvitedPlayer && isAdminRequest(data);
+  const challenge = challengeFromRow_(found.sheet.getRange(found.rowNumber, 1, 1, 30).getValues()[0]);
+  const verifiedEmail = verifyGoogleIdToken_(data && data.idToken);
+  const actorMatchesInvitedPlayer = verifiedEmail === text_(challenge.retadoEmail).toLowerCase();
+  const isVerifiedAdmin = verifiedEmail && !actorMatchesInvitedPlayer && isAdminRequest_(data);
   if (!verifiedEmail || (!actorMatchesInvitedPlayer && !isVerifiedAdmin)) {
     return { ok: false, msg: 'Solo el jugador invitado puede responder este partido.' };
   }
   if (challenge.status === 'vencido') {
-    setChallengeRowPatch(found.sheet, found.rowNumber, {
+    setChallengeRowPatch_(found.sheet, found.rowNumber, {
       status: 'vencido',
       actualizado: challenge.actualizado || new Date().toISOString()
     });
     try {
       if (challenge.bookingId && challenge.courtId) {
-        releaseChallengeBooking(challenge.bookingId, challenge.courtId);
+        releaseChallengeBooking_(challenge.bookingId, challenge.courtId);
       }
     } catch (e) { console.warn('Error liberando cancha de desafío vencido: ' + e.message); }
-    return { ok: false, msg: 'El plazo de 48 horas para responder este desafío ya venció.', challenge: publicChallenge(challenge) };
+    return { ok: false, msg: 'El plazo de 48 horas para responder este desafío ya venció.', challenge: publicChallenge_(challenge) };
   }
   if (challenge.status !== 'pendiente' && status !== 'eliminado') {
-    return { ok: false, msg: 'Solo se puede responder un desafío pendiente.', challenge: publicChallenge(challenge) };
+    return { ok: false, msg: 'Solo se puede responder un desafío pendiente.', challenge: publicChallenge_(challenge) };
   }
 
   if (status === 'rechazado' || status === 'eliminado') {
     try {
       if (challenge.bookingId && challenge.courtId) {
-        releaseChallengeBooking(challenge.bookingId, challenge.courtId);
+        releaseChallengeBooking_(challenge.bookingId, challenge.courtId);
       }
     } catch (e) { console.warn('Error deleting court reservation: ' + e.message); }
 
@@ -1312,73 +1301,73 @@ function respondChallenge(data) {
   if (status === 'eliminado') {
     found.sheet.deleteRow(found.rowNumber);
     challenge.status = 'eliminado';
-    updateChallengeInFirebase(challenge.id, { status: 'eliminado', actualizado: new Date().toISOString() });
+    updateChallengeInFirebase_(challenge.id, { status: 'eliminado', actualizado: new Date().toISOString() });
   } else {
     found.sheet.getRange(found.rowNumber, 11).setValue(status);
     found.sheet.getRange(found.rowNumber, 15).setValue(new Date().toISOString());
     challenge.status = status;
     challenge.actualizado = new Date().toISOString();
-    updateChallengeInFirebase(challenge.id, { status: status, actualizado: challenge.actualizado });
+    updateChallengeInFirebase_(challenge.id, { status: status, actualizado: challenge.actualizado });
     // Notificar al retador que le respondieron
     if (status === 'aceptado' || status === 'rechazado') {
-      try { notifyChallengeResponse(challenge, status); } catch(e) { console.warn('notifyChallengeResponse error:', e.message); }
+      try { notifyChallengeResponse_(challenge, status); } catch(e) { console.warn('notifyChallengeResponse error:', e.message); }
     }
   }
 
-  return { ok: true, challenge: publicChallenge(challenge) };
+  return { ok: true, challenge: publicChallenge_(challenge) };
 }
 
-function submitChallengeResult(data) {
+function submitChallengeResult_(data) {
   const lock = LockService.getScriptLock();
   lock.waitLock(10000);
 
   try {
-    const found = findChallengeRow(text(data.id));
+    const found = findChallengeRow_(text_(data.id));
     if (!found) return { ok: false, msg: 'Desafío no encontrado.' };
 
-    const previous = challengeFromRow(found.sheet.getRange(found.rowNumber, 1, 1, 30).getValues()[0]);
-    const authorization = authorizeChallengeParticipant(data, previous);
+    const previous = challengeFromRow_(found.sheet.getRange(found.rowNumber, 1, 1, 30).getValues()[0]);
+    const authorization = authorizeChallengeParticipant_(data, previous);
     if (!authorization.ok) return authorization;
-    const requesterIsAdmin = isAdminRequest(data);
+    const requesterIsAdmin = isAdminRequest_(data);
     if (['completado', 'wo_retador', 'wo_retado'].indexOf(previous.status) >= 0 && previous.rankingAplicado) {
       return { ok: false, msg: 'El resultado ya fue confirmado.' };
     }
     // Reenviar un marcador borraba en silencio cualquier reclamo activo,
     // permitiendo que el mismo bug de auto-confirmación (ver
     // confirmChallengeResult) se usara para pisar la disputa del rival.
-    if (isChallengeResultDisputed(previous) && !requesterIsAdmin) {
+    if (isChallengeResultDisputed_(previous) && !requesterIsAdmin) {
       return { ok: false, msg: 'Este resultado está reclamado; un administrador debe resolverlo antes de reportar un nuevo marcador.' };
     }
     if (['aceptado', 'resultado_pendiente'].indexOf(previous.status) < 0 && !requesterIsAdmin) {
       return { ok: false, msg: 'Solo se puede reportar un resultado para un desafío aceptado.' };
     }
-    if (!requesterIsAdmin && !challengeMatchTimeHasPassed(previous)) {
+    if (!requesterIsAdmin && !challengeMatchTimeHasPassed_(previous)) {
       return { ok: false, msg: 'Aún no llega la fecha del partido; no se puede reportar un resultado por adelantado.' };
     }
 
     const now = new Date().toISOString();
     found.sheet.getRange(found.rowNumber, 11).setValue('resultado_pendiente');
-    found.sheet.getRange(found.rowNumber, 12).setValue(text(data.marcador));
-    found.sheet.getRange(found.rowNumber, 13).setValue(text(data.ganadorId));
+    found.sheet.getRange(found.rowNumber, 12).setValue(text_(data.marcador));
+    found.sheet.getRange(found.rowNumber, 13).setValue(text_(data.ganadorId));
     found.sheet.getRange(found.rowNumber, 15).setValue(now);
     if (data.tipo) {
-      found.sheet.getRange(found.rowNumber, 20).setValue(text(data.tipo));
+      found.sheet.getRange(found.rowNumber, 20).setValue(text_(data.tipo));
     }
     found.sheet.getRange(found.rowNumber, 21, 1, 10).setValues([[
-      text(data.fechaResultado) || now,
-      text(data.resultadoIngresadoPor || data.actorId || data.actorEmail),
-      text(data.resultadoIngresadoPorEmail || data.actorEmail),
+      text_(data.fechaResultado) || now,
+      text_(data.resultadoIngresadoPor || data.actorId || data.actorEmail),
+      text_(data.resultadoIngresadoPorEmail || data.actorEmail),
       '', '', false, '', '', '', ''
     ]]);
 
-    const updated = challengeFromRow(found.sheet.getRange(found.rowNumber, 1, 1, 30).getValues()[0]);
-    const mirrorFields = challengeResultFields(updated);
-    mirrorFields.resultadoIngresadoPorNombre = text(data.resultadoIngresadoPorNombre);
-    updateChallengeInFirebase(updated.id, mirrorFields);
+    const updated = challengeFromRow_(found.sheet.getRange(found.rowNumber, 1, 1, 30).getValues()[0]);
+    const mirrorFields = challengeResultFields_(updated);
+    mirrorFields.resultadoIngresadoPorNombre = text_(data.resultadoIngresadoPorNombre);
+    updateChallengeInFirebase_(updated.id, mirrorFields);
     let resultNotification = { ok: false, skipped: true };
     try {
-      const winnerIsChallenger = text(updated.ganadorId) === text(updated.retadorId);
-      resultNotification = notifyResult({
+      const winnerIsChallenger = text_(updated.ganadorId) === text_(updated.retadorId);
+      resultNotification = notifyResult_({
         ganadorNombre: winnerIsChallenger ? updated.retadorNombre : updated.retadoNombre,
         ganadorEmail: winnerIsChallenger ? updated.retadorEmail : updated.retadoEmail,
         perdedorNombre: winnerIsChallenger ? updated.retadoNombre : updated.retadorNombre,
@@ -1394,7 +1383,7 @@ function submitChallengeResult(data) {
     }
     return {
       ok: true,
-      challenge: publicChallenge(updated),
+      challenge: publicChallenge_(updated),
       notification: resultNotification,
       rankingUpdate: { ok: true, skipped: true, msg: 'Resultado pendiente de confirmación; la escalerilla aún no se mueve.' }
     };
@@ -1403,7 +1392,7 @@ function submitChallengeResult(data) {
   }
 }
 
-function setChallengeRowPatch(sheet, rowNumber, patch) {
+function setChallengeRowPatch_(sheet, rowNumber, patch) {
   const columns = {
     status: 11, marcador: 12, ganadorId: 13, actualizado: 15, tipo: 20,
     fechaResultado: 21, resultadoIngresadoPor: 22, resultadoIngresadoPorEmail: 23,
@@ -1417,21 +1406,21 @@ function setChallengeRowPatch(sheet, rowNumber, patch) {
   });
 }
 
-function confirmChallengeResult(data) {
+function confirmChallengeResult_(data) {
   const lock = LockService.getScriptLock();
   lock.waitLock(15000);
 
   try {
-    const found = findChallengeRow(text(data.id));
+    const found = findChallengeRow_(text_(data.id));
     if (!found) return { ok: false, msg: 'Desafío no encontrado.' };
 
-    const challenge = challengeFromRow(found.sheet.getRange(found.rowNumber, 1, 1, 30).getValues()[0]);
-    const authorization = authorizeChallengeParticipant(data, challenge);
+    const challenge = challengeFromRow_(found.sheet.getRange(found.rowNumber, 1, 1, 30).getValues()[0]);
+    const authorization = authorizeChallengeParticipant_(data, challenge);
     if (!authorization.ok) return authorization;
-    if (isChallengeResultDisputed(challenge)) {
+    if (isChallengeResultDisputed_(challenge)) {
       return { ok: false, msg: 'El resultado está reclamado y requiere revisión administrativa.' };
     }
-    if (!hasRecordedChallengeResult(challenge)) {
+    if (!hasRecordedChallengeResult_(challenge)) {
       return { ok: false, msg: 'No hay resultado para confirmar.' };
     }
     if (['resultado_pendiente', 'completado'].indexOf(challenge.status) < 0) {
@@ -1442,34 +1431,34 @@ function confirmChallengeResult(data) {
     // 24h (que igualmente ya aplica getChallenges() al leer), pero sólo si
     // el plazo realmente se cumplió — nunca confiando ciegamente en un
     // data.automatic que envía el propio cliente.
-    const submitterEmail = text(challenge.resultadoIngresadoPorEmail).toLowerCase();
+    const submitterEmail = text_(challenge.resultadoIngresadoPorEmail).toLowerCase();
     const isSelfConfirm = Boolean(submitterEmail) && authorization.email === submitterEmail;
-    const resultAgeMs = Date.now() - challengeTime(challenge.fechaResultado || challenge.actualizado);
+    const resultAgeMs = Date.now() - challengeTime_(challenge.fechaResultado || challenge.actualizado);
     const autoConfirmEligible = resultAgeMs >= CHALLENGE_RESULT_CONFIRM_MS;
-    if (isSelfConfirm && !isAdminRequest(data) && !autoConfirmEligible) {
+    if (isSelfConfirm && !isAdminRequest_(data) && !autoConfirmEligible) {
       return { ok: false, msg: 'El resultado debe confirmarlo el rival, no quien lo reportó.' };
     }
 
     const now = new Date().toISOString();
     const patch = {
       status: 'completado',
-      fechaConfirmacion: text(data.fechaConfirmacion) || now,
-      confirmadoPor: text(data.confirmadoPor || data.actorId || data.actorEmail) || (data.automatic ? 'automatico_24h' : ''),
+      fechaConfirmacion: text_(data.fechaConfirmacion) || now,
+      confirmadoPor: text_(data.confirmadoPor || data.actorId || data.actorEmail) || (data.automatic ? 'automatico_24h' : ''),
       actualizado: now
     };
 
-    const updated = normalizeChallengeCompletion({ ...challenge, ...patch });
+    const updated = normalizeChallengeCompletion_({ ...challenge, ...patch });
     let rankingUpdate = { ok: true, skipped: true, msg: 'Ranking ya aplicado previamente.' };
     if (!challenge.rankingAplicado) {
-      rankingUpdate = applyChallengeResultToRanking(updated);
+      rankingUpdate = applyChallengeResultToRanking_(updated);
       if (rankingUpdate.ok) {
         patch.rankingAplicado = now;
         updated.rankingAplicado = now;
       }
     }
 
-    setChallengeRowPatch(found.sheet, found.rowNumber, patch);
-    updateChallengeInFirebase(challenge.id, {
+    setChallengeRowPatch_(found.sheet, found.rowNumber, patch);
+    updateChallengeInFirebase_(challenge.id, {
       status: 'completado',
       fechaConfirmacion: patch.fechaConfirmacion,
       confirmadoPor: patch.confirmadoPor,
@@ -1477,23 +1466,23 @@ function confirmChallengeResult(data) {
       rankingAplicado: patch.rankingAplicado || challenge.rankingAplicado || ''
     });
 
-    const saved = challengeFromRow(found.sheet.getRange(found.rowNumber, 1, 1, 30).getValues()[0]);
-    return { ok: true, challenge: publicChallenge(saved), rankingUpdate: rankingUpdate };
+    const saved = challengeFromRow_(found.sheet.getRange(found.rowNumber, 1, 1, 30).getValues()[0]);
+    return { ok: true, challenge: publicChallenge_(saved), rankingUpdate: rankingUpdate };
   } finally {
     lock.releaseLock();
   }
 }
 
-function disputeChallengeResult(data) {
+function disputeChallengeResult_(data) {
   const lock = LockService.getScriptLock();
   lock.waitLock(10000);
 
   try {
-    const found = findChallengeRow(text(data.id || data.challengeId));
+    const found = findChallengeRow_(text_(data.id || data.challengeId));
     if (!found) return { ok: false, msg: 'Desafío no encontrado.' };
 
-    const challenge = challengeFromRow(found.sheet.getRange(found.rowNumber, 1, 1, 30).getValues()[0]);
-    const authorization = authorizeChallengeParticipant(data, challenge);
+    const challenge = challengeFromRow_(found.sheet.getRange(found.rowNumber, 1, 1, 30).getValues()[0]);
+    const authorization = authorizeChallengeParticipant_(data, challenge);
     if (!authorization.ok) return authorization;
     if (challenge.status !== 'resultado_pendiente') {
       return { ok: false, msg: 'Solo se puede reclamar un resultado pendiente.' };
@@ -1502,24 +1491,24 @@ function disputeChallengeResult(data) {
     const now = new Date().toISOString();
     const patch = {
       resultadoReclamado: true,
-      reclamoResultado: text(data.reclamoResultado) || 'Resultado reclamado por el rival.',
+      reclamoResultado: text_(data.reclamoResultado) || 'Resultado reclamado por el rival.',
       fechaReclamo: now,
-      reclamadoPor: text(data.reclamadoPor || data.disputanteEmail || data.disputanteNombre),
+      reclamadoPor: text_(data.reclamadoPor || data.disputanteEmail || data.disputanteNombre),
       actualizado: now
     };
-    setChallengeRowPatch(found.sheet, found.rowNumber, patch);
+    setChallengeRowPatch_(found.sheet, found.rowNumber, patch);
 
-    notifyDispute({
+    notifyDispute_({
       challengeId: challenge.id,
-      disputanteNombre: text(data.disputanteNombre || data.reclamadoPor) || 'Un jugador',
-      disputanteEmail: text(data.disputanteEmail),
-      contrarioNombre: text(data.contrarioNombre) || 'su oponente',
-      contrarioEmail: text(data.contrarioEmail),
+      disputanteNombre: text_(data.disputanteNombre || data.reclamadoPor) || 'Un jugador',
+      disputanteEmail: text_(data.disputanteEmail),
+      contrarioNombre: text_(data.contrarioNombre) || 'su oponente',
+      contrarioEmail: text_(data.contrarioEmail),
       marcador: challenge.marcador,
       fecha: challenge.fecha
     });
 
-    updateChallengeInFirebase(challenge.id, {
+    updateChallengeInFirebase_(challenge.id, {
       resultadoReclamado: 'true',
       reclamoResultado: patch.reclamoResultado,
       fechaReclamo: patch.fechaReclamo,
@@ -1527,8 +1516,8 @@ function disputeChallengeResult(data) {
       actualizado: now
     });
 
-    const saved = challengeFromRow(found.sheet.getRange(found.rowNumber, 1, 1, 30).getValues()[0]);
-    return { ok: true, challenge: publicChallenge(saved) };
+    const saved = challengeFromRow_(found.sheet.getRange(found.rowNumber, 1, 1, 30).getValues()[0]);
+    return { ok: true, challenge: publicChallenge_(saved) };
   } finally {
     lock.releaseLock();
   }
@@ -1540,29 +1529,29 @@ function disputeChallengeResult(data) {
  * bloqueados indefinidamente (resultado_pendiente cuenta como desafío
  * activo). Requiere { id, ganadorId, marcador? } y admin verificado.
  */
-function adminResolveChallengeDispute(data) {
-  if (!isAdminRequest(data)) return { ok: false, msg: 'Acceso reservado al administrador.' };
+function adminResolveChallengeDispute_(data) {
+  if (!isAdminRequest_(data)) return { ok: false, msg: 'Acceso reservado al administrador.' };
 
   const lock = LockService.getScriptLock();
   lock.waitLock(15000);
   try {
-    const found = findChallengeRow(text(data.id));
+    const found = findChallengeRow_(text_(data.id));
     if (!found) return { ok: false, msg: 'Desafío no encontrado.' };
 
-    const challenge = challengeFromRow(found.sheet.getRange(found.rowNumber, 1, 1, 30).getValues()[0]);
+    const challenge = challengeFromRow_(found.sheet.getRange(found.rowNumber, 1, 1, 30).getValues()[0]);
     if (challenge.status !== 'resultado_pendiente') {
       return { ok: false, msg: 'Solo se puede resolver un resultado pendiente de confirmación.' };
     }
-    const ganadorId = text(data.ganadorId);
+    const ganadorId = text_(data.ganadorId);
     if (ganadorId !== challenge.retadorId && ganadorId !== challenge.retadoId) {
       return { ok: false, msg: 'El ganador indicado no pertenece a este desafío.' };
     }
 
-    const verifiedEmail = verifyGoogleIdToken(data.idToken);
+    const verifiedEmail = verifyGoogleIdToken_(data.idToken);
     const now = new Date().toISOString();
     const patch = {
       status: 'completado',
-      marcador: text(data.marcador) || challenge.marcador,
+      marcador: text_(data.marcador) || challenge.marcador,
       ganadorId: ganadorId,
       fechaConfirmacion: now,
       confirmadoPor: verifiedEmail || 'admin',
@@ -1573,18 +1562,18 @@ function adminResolveChallengeDispute(data) {
       actualizado: now
     };
 
-    const updated = normalizeChallengeCompletion({ ...challenge, ...patch });
+    const updated = normalizeChallengeCompletion_({ ...challenge, ...patch });
     let rankingUpdate = { ok: true, skipped: true, msg: 'Ranking ya aplicado previamente.' };
     if (!challenge.rankingAplicado) {
-      rankingUpdate = applyChallengeResultToRanking(updated);
+      rankingUpdate = applyChallengeResultToRanking_(updated);
       if (rankingUpdate.ok) {
         patch.rankingAplicado = now;
         updated.rankingAplicado = now;
       }
     }
 
-    setChallengeRowPatch(found.sheet, found.rowNumber, patch);
-    updateChallengeInFirebase(challenge.id, {
+    setChallengeRowPatch_(found.sheet, found.rowNumber, patch);
+    updateChallengeInFirebase_(challenge.id, {
       status: 'completado',
       marcador: patch.marcador,
       ganadorId: patch.ganadorId,
@@ -1598,28 +1587,28 @@ function adminResolveChallengeDispute(data) {
       rankingAplicado: patch.rankingAplicado || challenge.rankingAplicado || ''
     });
 
-    const saved = challengeFromRow(found.sheet.getRange(found.rowNumber, 1, 1, 30).getValues()[0]);
-    return { ok: true, challenge: publicChallenge(saved), rankingUpdate: rankingUpdate };
+    const saved = challengeFromRow_(found.sheet.getRange(found.rowNumber, 1, 1, 30).getValues()[0]);
+    return { ok: true, challenge: publicChallenge_(saved), rankingUpdate: rankingUpdate };
   } finally {
     lock.releaseLock();
   }
 }
 
-function setChallengeWalkover(data) {
+function setChallengeWalkover_(data) {
   const lock = LockService.getScriptLock();
   lock.waitLock(15000);
 
   try {
-    const found = findChallengeRow(text(data.id));
+    const found = findChallengeRow_(text_(data.id));
     if (!found) return { ok: false, msg: 'Desafío no encontrado.' };
 
-    const status = text(data.status);
+    const status = text_(data.status);
     if (status !== 'wo_retador' && status !== 'wo_retado') {
       return { ok: false, msg: 'Tipo de W.O. inválido.' };
     }
 
-    const challenge = challengeFromRow(found.sheet.getRange(found.rowNumber, 1, 1, 30).getValues()[0]);
-    const authorization = authorizeChallengeParticipant(data, challenge);
+    const challenge = challengeFromRow_(found.sheet.getRange(found.rowNumber, 1, 1, 30).getValues()[0]);
+    const authorization = authorizeChallengeParticipant_(data, challenge);
     if (!authorization.ok) return authorization;
     if (challenge.status !== 'aceptado') {
       return { ok: false, msg: 'Solo se puede marcar W.O. en un desafío aceptado.' };
@@ -1628,7 +1617,7 @@ function setChallengeWalkover(data) {
     // antes de que siquiera empiece el horario agendado del partido. Un
     // admin puede resolverlo en cualquier momento (p.ej. con evidencia
     // aportada fuera del sistema).
-    if (!isAdminRequest(data) && !challengeMatchTimeHasPassed(challenge)) {
+    if (!isAdminRequest_(data) && !challengeMatchTimeHasPassed_(challenge)) {
       return { ok: false, msg: 'Aún no llega la hora agendada del partido; no se puede declarar W.O. por adelantado.' };
     }
 
@@ -1639,10 +1628,10 @@ function setChallengeWalkover(data) {
       marcador: 'W.O.',
       ganadorId: ganadorId,
       fechaResultado: now,
-      resultadoIngresadoPor: text(data.actorId || data.actorEmail),
-      resultadoIngresadoPorEmail: text(data.actorEmail),
+      resultadoIngresadoPor: text_(data.actorId || data.actorEmail),
+      resultadoIngresadoPorEmail: text_(data.actorEmail),
       fechaConfirmacion: now,
-      confirmadoPor: text(data.actorId || data.actorEmail || data.actorName),
+      confirmadoPor: text_(data.actorId || data.actorEmail || data.actorName),
       resultadoReclamado: false,
       reclamoResultado: '',
       fechaReclamo: '',
@@ -1650,23 +1639,23 @@ function setChallengeWalkover(data) {
       actualizado: now
     };
 
-    const updated = normalizeChallengeCompletion({ ...challenge, ...patch });
-    const rankingUpdate = applyChallengeResultToRanking(updated);
+    const updated = normalizeChallengeCompletion_({ ...challenge, ...patch });
+    const rankingUpdate = applyChallengeResultToRanking_(updated);
     if (rankingUpdate.ok) {
       patch.rankingAplicado = now;
       updated.rankingAplicado = now;
     }
 
-    setChallengeRowPatch(found.sheet, found.rowNumber, patch);
-    updateChallengeInFirebase(challenge.id, {
+    setChallengeRowPatch_(found.sheet, found.rowNumber, patch);
+    updateChallengeInFirebase_(challenge.id, {
       status: status, marcador: 'W.O.', ganadorId: ganadorId,
       fechaResultado: now, fechaConfirmacion: now,
       confirmadoPor: patch.confirmadoPor, actualizado: now,
       rankingAplicado: patch.rankingAplicado || ''
     });
 
-    const saved = challengeFromRow(found.sheet.getRange(found.rowNumber, 1, 1, 30).getValues()[0]);
-    return { ok: true, challenge: publicChallenge(saved), rankingUpdate: rankingUpdate };
+    const saved = challengeFromRow_(found.sheet.getRange(found.rowNumber, 1, 1, 30).getValues()[0]);
+    return { ok: true, challenge: publicChallenge_(saved), rankingUpdate: rankingUpdate };
   } finally {
     lock.releaseLock();
   }
@@ -1676,138 +1665,138 @@ function setChallengeWalkover(data) {
 // 🏆 DESAFÍOS — HOJA Y UTILIDADES
 // =======================================================
 
-function getChallengesSheet() {
+function getChallengesSheet_() {
   const ss = SpreadsheetApp.openById(CONFIG.SHEET_MIEMBROS_ID);
   let sheet = ss.getSheetByName(' LIBRO DESAFIOS') || ss.getSheetByName('LIBRO DESAFIOS');
   if (!sheet) sheet = ss.insertSheet(' LIBRO DESAFIOS');
 
   const headers = ['id','retadorId','retadorNombre','retadorEmail','retadoId','retadoNombre','retadoEmail','genero','fecha','cancha','status','marcador','ganadorId','creado','actualizado','slot','courtId','eventId','bookingId','tipo','fechaResultado','resultadoIngresadoPor','resultadoIngresadoPorEmail','fechaConfirmacion','confirmadoPor','resultadoReclamado','reclamoResultado','fechaReclamo','reclamadoPor','rankingAplicado'];
   const first = sheet.getRange(1, 1, 1, headers.length).getValues()[0];
-  if (!text(first[0])) {
+  if (!text_(first[0])) {
     sheet.getRange(1, 1, 1, headers.length).setValues([headers]);
   } else {
     headers.forEach(function(header, index) {
-      if (!text(first[index])) sheet.getRange(1, index + 1).setValue(header);
+      if (!text_(first[index])) sheet.getRange(1, index + 1).setValue(header);
     });
   }
   return sheet;
 }
 
-function findChallengeRow(id) {
+function findChallengeRow_(id) {
   if (!id) return null;
-  const sheet = getChallengesSheet();
+  const sheet = getChallengesSheet_();
   const values = sheet.getDataRange().getValues();
   for (let i = 1; i < values.length; i++) {
-    if (text(values[i][0]) === id) return { sheet: sheet, rowNumber: i + 1 };
+    if (text_(values[i][0]) === id) return { sheet: sheet, rowNumber: i + 1 };
   }
   return null;
 }
 
-function challengePlayerMatchesRole(challenge, role, ref) {
+function challengePlayerMatchesRole_(challenge, role, ref) {
   const prefix = role === 'retado' ? 'retado' : 'retador';
-  const id = text(ref.id);
-  const email = text(ref.email).toLowerCase();
-  const nombre = norm(ref.nombre);
+  const id = text_(ref.id);
+  const email = text_(ref.email).toLowerCase();
+  const nombre = norm_(ref.nombre);
   return Boolean(
-    (id && text(challenge[prefix + 'Id']) === id) ||
-    (email && text(challenge[prefix + 'Email']).toLowerCase() === email) ||
-    (nombre && norm(challenge[prefix + 'Nombre']) === nombre)
+    (id && text_(challenge[prefix + 'Id']) === id) ||
+    (email && text_(challenge[prefix + 'Email']).toLowerCase() === email) ||
+    (nombre && norm_(challenge[prefix + 'Nombre']) === nombre)
   );
 }
 
 // Lee y parsea la hoja de desafíos una sola vez; las funciones hasActive*/
 // hasUnresolved* de abajo reciben ese arreglo ya en memoria en vez de volver
 // a leer y volver a parsear toda la hoja por cada chequeo.
-function loadAllChallenges(sheet) {
+function loadAllChallenges_(sheet) {
   const values = sheet.getDataRange().getValues();
   const out = [];
-  for (let i = 1; i < values.length; i++) out.push(challengeFromRow(values[i]));
+  for (let i = 1; i < values.length; i++) out.push(challengeFromRow_(values[i]));
   return out;
 }
 
-function hasActiveChallengeInRole(challenges, role, ref, excludeId) {
+function hasActiveChallengeInRole_(challenges, role, ref, excludeId) {
   return challenges.some(challenge => {
     if (!challenge.id || challenge.id === excludeId) return false;
-    if (text(challenge.tipo) === 'amistoso' || text(challenge.tipo) === 'campeonato') return false;
-    if (!isActiveChallengeStatus(challenge.status)) return false;
-    return challengePlayerMatchesRole(challenge, role, ref);
+    if (text_(challenge.tipo) === 'amistoso' || text_(challenge.tipo) === 'campeonato') return false;
+    if (!isActiveChallengeStatus_(challenge.status)) return false;
+    return challengePlayerMatchesRole_(challenge, role, ref);
   });
 }
 
-function hasActiveLeagueMatch(challenges, ref, excludeId) {
+function hasActiveLeagueMatch_(challenges, ref, excludeId) {
   return challenges.some(challenge => {
-    if (!challenge.id || challenge.id === excludeId || text(challenge.tipo) !== 'liga') return false;
-    if (!isActiveChallengeStatus(challenge.status)) return false;
-    return challengePlayerMatchesRole(challenge, 'retador', ref) || challengePlayerMatchesRole(challenge, 'retado', ref);
+    if (!challenge.id || challenge.id === excludeId || text_(challenge.tipo) !== 'liga') return false;
+    if (!isActiveChallengeStatus_(challenge.status)) return false;
+    return challengePlayerMatchesRole_(challenge, 'retador', ref) || challengePlayerMatchesRole_(challenge, 'retado', ref);
   });
 }
 
-function isPureAdminLeagueReference(ref) {
-  return text(ref && ref.email).toLowerCase() === 'uctenisclub@gmail.com';
+function isPureAdminLeagueReference_(ref) {
+  return text_(ref && ref.email).toLowerCase() === 'uctenisclub@gmail.com';
 }
 
-function isSamePlayerReference(a, b) {
-  const idA = text(a && a.id), idB = text(b && b.id);
-  const emailA = text(a && a.email).toLowerCase(), emailB = text(b && b.email).toLowerCase();
-  const nameA = norm(a && a.nombre), nameB = norm(b && b.nombre);
+function isSamePlayerReference_(a, b) {
+  const idA = text_(a && a.id), idB = text_(b && b.id);
+  const emailA = text_(a && a.email).toLowerCase(), emailB = text_(b && b.email).toLowerCase();
+  const nameA = norm_(a && a.nombre), nameB = norm_(b && b.nombre);
   return Boolean((idA && idA === idB) || (emailA && emailA === emailB) || (nameA && nameA === nameB));
 }
 
-function hasUnresolvedChallengeBetween(challenges, refA, refB, excludeId) {
+function hasUnresolvedChallengeBetween_(challenges, refA, refB, excludeId) {
   return challenges.some(c => {
     if (!c.id || c.id === excludeId) return false;
     if (['pendiente', 'aceptado'].indexOf(c.status) < 0) return false;
-    const matchesA = challengePlayerMatchesRole(c, 'retador', refA) || challengePlayerMatchesRole(c, 'retado', refA);
-    const matchesB = challengePlayerMatchesRole(c, 'retador', refB) || challengePlayerMatchesRole(c, 'retado', refB);
+    const matchesA = challengePlayerMatchesRole_(c, 'retador', refA) || challengePlayerMatchesRole_(c, 'retado', refA);
+    const matchesB = challengePlayerMatchesRole_(c, 'retador', refB) || challengePlayerMatchesRole_(c, 'retado', refB);
     return matchesA && matchesB;
   });
 }
 
-function validateChallengeCreation(challenge) {
+function validateChallengeCreation_(challenge) {
   const retadorRef = { id: challenge.retadorId, nombre: challenge.retadorNombre, email: challenge.retadorEmail };
   const retadoRef  = { id: challenge.retadoId,  nombre: challenge.retadoNombre,  email: challenge.retadoEmail };
 
-  if (isSamePlayerReference(retadorRef, retadoRef)) {
+  if (isSamePlayerReference_(retadorRef, retadoRef)) {
     return { ok: false, msg: 'No puedes desafiarte a ti mismo.' };
   }
-  if (text(challenge.tipo) === 'liga' && (isPureAdminLeagueReference(retadorRef) || isPureAdminLeagueReference(retadoRef))) {
+  if (text_(challenge.tipo) === 'liga' && (isPureAdminLeagueReference_(retadorRef) || isPureAdminLeagueReference_(retadoRef))) {
     return { ok: false, msg: 'La cuenta administradora no participa como jugador en la liga.' };
   }
 
-  if (text(challenge.tipo) === 'amistoso' || text(challenge.tipo) === 'campeonato') {
+  if (text_(challenge.tipo) === 'amistoso' || text_(challenge.tipo) === 'campeonato') {
     // Amistoso/campeonato no tienen el límite de "un desafío activo" del
     // ranking, pero antes tampoco tenían ningún resguardo: se podían crear
     // invitaciones ilimitadas entre los mismos dos jugadores, cada una
     // generando un evento real de Calendar y una reserva real en Firestore.
-    const challenges = loadAllChallenges(getChallengesSheet());
-    if (challenge.status === 'pendiente' && hasUnresolvedChallengeBetween(challenges, retadorRef, retadoRef, challenge.id)) {
+    const challenges = loadAllChallenges_(getChallengesSheet_());
+    if (challenge.status === 'pendiente' && hasUnresolvedChallengeBetween_(challenges, retadorRef, retadoRef, challenge.id)) {
       return { ok: false, msg: 'Ya existe una invitación sin resolver entre estos dos jugadores.' };
     }
     return { ok: true };
   }
-  if (text(challenge.tipo) === 'liga') {
+  if (text_(challenge.tipo) === 'liga') {
     if (challenge.status !== 'pendiente') return { ok: true };
-    const challenges = loadAllChallenges(getChallengesSheet());
-    if (hasActiveLeagueMatch(challenges, retadorRef, challenge.id)) {
+    const challenges = loadAllChallenges_(getChallengesSheet_());
+    if (hasActiveLeagueMatch_(challenges, retadorRef, challenge.id)) {
       return { ok: false, msg: 'El retador ya tiene una invitación de liga activa.' };
     }
-    if (hasActiveLeagueMatch(challenges, retadoRef, challenge.id)) {
+    if (hasActiveLeagueMatch_(challenges, retadoRef, challenge.id)) {
       return { ok: false, msg: 'El rival ya tiene una invitación de liga activa.' };
     }
-    if (hasUnresolvedChallengeBetween(challenges, retadorRef, retadoRef, challenge.id)) {
+    if (hasUnresolvedChallengeBetween_(challenges, retadorRef, retadoRef, challenge.id)) {
       return { ok: false, msg: 'Ya existe una invitación de liga sin resolver entre estos jugadores.' };
     }
     return { ok: true };
   }
   if (challenge.status !== 'pendiente') return { ok: true };
 
-  const genero = normalizeGender(challenge.genero);
+  const genero = normalizeGender_(challenge.genero);
   if (!genero) return { ok: false, msg: 'Género de desafío no válido.' };
 
-  const ss = getSpreadsheet();
-  const entries = readRankingEntries(ss, genero);
-  const retadorIndex = findRankingEntryIndex(entries, retadorRef);
-  const retadoIndex  = findRankingEntryIndex(entries, retadoRef);
+  const ss = getSpreadsheet_();
+  const entries = readRankingEntries_(ss, genero);
+  const retadorIndex = findRankingEntryIndex_(entries, retadorRef);
+  const retadoIndex  = findRankingEntryIndex_(entries, retadoRef);
 
   if (retadorIndex < 0 || retadoIndex < 0) {
     return { ok: false, msg: 'Ambos jugadores deben estar activos en la escalerilla.' };
@@ -1816,87 +1805,87 @@ function validateChallengeCreation(challenge) {
     return { ok: false, msg: 'Solo se puede desafiar hasta 3 posiciones superiores.' };
   }
 
-  const challenges = loadAllChallenges(getChallengesSheet());
-  if (hasActiveChallengeInRole(challenges, 'retador', retadorRef, challenge.id)) {
+  const challenges = loadAllChallenges_(getChallengesSheet_());
+  if (hasActiveChallengeInRole_(challenges, 'retador', retadorRef, challenge.id)) {
     return { ok: false, msg: 'El retador ya tiene un desafío activo como retador.' };
   }
-  if (hasActiveChallengeInRole(challenges, 'retado', retadoRef, challenge.id)) {
+  if (hasActiveChallengeInRole_(challenges, 'retado', retadoRef, challenge.id)) {
     return { ok: false, msg: 'El retado ya tiene un desafío activo como retado.' };
   }
   return { ok: true };
 }
 
-function challengeFromRow(row) {
+function challengeFromRow_(row) {
   const challenge = {
-    id: text(row[0]),
-    retadorId: text(row[1]),
-    retadorNombre: text(row[2]),
-    retadorEmail: text(row[3]),
-    retadoId: text(row[4]),
-    retadoNombre: text(row[5]),
-    retadoEmail: text(row[6]),
-    genero: text(row[7]),
+    id: text_(row[0]),
+    retadorId: text_(row[1]),
+    retadorNombre: text_(row[2]),
+    retadorEmail: text_(row[3]),
+    retadoId: text_(row[4]),
+    retadoNombre: text_(row[5]),
+    retadoEmail: text_(row[6]),
+    genero: text_(row[7]),
     // Sheets suele convertir la fecha en un objeto Date; con text() quedaba
     // "Sun Nov 01 2026 …", que la liga no reconoce y daba el partido por
     // no jugado en los avisos automáticos.
-    fecha: formatSheetDate(row[8]),
-    cancha: text(row[9]),
-    status: text(row[10]) || 'pendiente',
-    marcador: text(row[11]) || null,
-    ganadorId: text(row[12]) || null,
-    creado: text(row[13]),
-    actualizado: text(row[14]),
-    slot: formatSheetSlot(row[15]),
-    courtId: text(row[16]) || '',
-    eventId: text(row[17]) || '',
-    bookingId: text(row[18]) || '',
-    tipo: text(row[19]) || 'ranking',
-    fechaResultado: text(row[20]) || '',
-    resultadoIngresadoPor: text(row[21]) || '',
-    resultadoIngresadoPorEmail: text(row[22]) || '',
-    fechaConfirmacion: text(row[23]) || '',
-    confirmadoPor: text(row[24]) || '',
-    resultadoReclamado: row[25] === true || text(row[25]) === 'true',
-    reclamoResultado: text(row[26]) || '',
-    fechaReclamo: text(row[27]) || '',
-    reclamadoPor: text(row[28]) || '',
-    rankingAplicado: text(row[29]) || ''
+    fecha: formatSheetDate_(row[8]),
+    cancha: text_(row[9]),
+    status: text_(row[10]) || 'pendiente',
+    marcador: text_(row[11]) || null,
+    ganadorId: text_(row[12]) || null,
+    creado: text_(row[13]),
+    actualizado: text_(row[14]),
+    slot: formatSheetSlot_(row[15]),
+    courtId: text_(row[16]) || '',
+    eventId: text_(row[17]) || '',
+    bookingId: text_(row[18]) || '',
+    tipo: text_(row[19]) || 'ranking',
+    fechaResultado: text_(row[20]) || '',
+    resultadoIngresadoPor: text_(row[21]) || '',
+    resultadoIngresadoPorEmail: text_(row[22]) || '',
+    fechaConfirmacion: text_(row[23]) || '',
+    confirmadoPor: text_(row[24]) || '',
+    resultadoReclamado: row[25] === true || text_(row[25]) === 'true',
+    reclamoResultado: text_(row[26]) || '',
+    fechaReclamo: text_(row[27]) || '',
+    reclamadoPor: text_(row[28]) || '',
+    rankingAplicado: text_(row[29]) || ''
   };
-  return normalizeChallengeCompletion(challenge);
+  return normalizeChallengeCompletion_(challenge);
 }
 
-function hasRecordedChallengeResult(challenge) {
-  return Boolean(challenge && (text(challenge.marcador) || text(challenge.ganadorId)));
+function hasRecordedChallengeResult_(challenge) {
+  return Boolean(challenge && (text_(challenge.marcador) || text_(challenge.ganadorId)));
 }
 
-function normalizeChallengeCompletion(challenge) {
+function normalizeChallengeCompletion_(challenge) {
   if (!challenge) return challenge;
 
   if (!challenge.status) {
-    challenge.status = hasRecordedChallengeResult(challenge) ? 'completado' : 'pendiente';
+    challenge.status = hasRecordedChallengeResult_(challenge) ? 'completado' : 'pendiente';
   } else if (challenge.status === 'terminado') {
-    challenge.status = hasRecordedChallengeResult(challenge) ? 'completado' : 'aceptado';
+    challenge.status = hasRecordedChallengeResult_(challenge) ? 'completado' : 'aceptado';
   }
 
   if (CHALLENGE_OFFICIAL_STATUSES.indexOf(challenge.status) < 0 && challenge.status !== 'eliminado') {
-    challenge.status = hasRecordedChallengeResult(challenge) ? 'completado' : 'pendiente';
+    challenge.status = hasRecordedChallengeResult_(challenge) ? 'completado' : 'pendiente';
   }
 
-  if (hasRecordedChallengeResult(challenge) && !challenge.fechaResultado) {
+  if (hasRecordedChallengeResult_(challenge) && !challenge.fechaResultado) {
     challenge.fechaResultado = challenge.actualizado || challenge.creado || new Date().toISOString();
   }
 
   const now = new Date().getTime();
   if (challenge.status === 'pendiente') {
-    const createdAt = challengeTime(challenge.creado || challenge.actualizado);
+    const createdAt = challengeTime_(challenge.creado || challenge.actualizado);
     if (createdAt && now - createdAt >= CHALLENGE_RESPONSE_MS) {
       challenge.status = 'vencido';
       challenge.actualizado = challenge.actualizado || new Date().toISOString();
     }
   }
 
-  if (challenge.status === 'resultado_pendiente' && !isChallengeResultDisputed(challenge)) {
-    const resultAt = challengeTime(challenge.fechaResultado || challenge.actualizado);
+  if (challenge.status === 'resultado_pendiente' && !isChallengeResultDisputed_(challenge)) {
+    const resultAt = challengeTime_(challenge.fechaResultado || challenge.actualizado);
     if (resultAt && now - resultAt >= CHALLENGE_RESULT_CONFIRM_MS) {
       challenge.status = 'completado';
       challenge.fechaConfirmacion = challenge.fechaConfirmacion || new Date().toISOString();
@@ -1907,7 +1896,7 @@ function normalizeChallengeCompletion(challenge) {
   return challenge;
 }
 
-function challengeToRow(challenge) {
+function challengeToRow_(challenge) {
   return [
     challenge.id, challenge.retadorId, challenge.retadorNombre, challenge.retadorEmail,
     challenge.retadoId, challenge.retadoNombre, challenge.retadoEmail, challenge.genero,
@@ -1922,7 +1911,7 @@ function challengeToRow(challenge) {
   ];
 }
 
-function publicChallenge(challenge) {
+function publicChallenge_(challenge) {
   return {
     id: challenge.id,
     retadorId: challenge.retadorId, retadorNombre: challenge.retadorNombre,
@@ -1955,25 +1944,25 @@ const KNOWN_PLAYER_EMAILS = [
   'dsilva@uct.cl'
 ];
 
-function validateMember(email) {
-  const needle = text(email).toLowerCase();
+function validateMember_(email) {
+  const needle = text_(email).toLowerCase();
   if (!needle) return { ok: false, msg: 'Correo no proporcionado.' };
 
   // 1. Buscar en Socios (ranking_players)
-  const result = findFirebasePlayerByEmail(needle);
+  const result = findFirebasePlayerByEmail_(needle);
   if (result && result.player) {
     return { ok: true, msg: 'Miembro validado.', player: result.player, source: 'firebase' };
   }
 
   // 2. Buscar en Funcionarios (uct_staff)
-  const staffResult = findFirebaseStaffByEmail(needle);
+  const staffResult = findFirebaseStaffByEmail_(needle);
   if (staffResult && staffResult.staff) {
     return { ok: true, msg: 'Funcionario validado.', player: staffResult.staff, source: 'staff' };
   }
 
   // 3. Socio inactivo (fuera de la escalerilla): sigue siendo socio y puede
   // reservar cancha; solo no juega escalerilla ni liga.
-  const inactiveResult = findFirebasePlayerByEmail(needle, true);
+  const inactiveResult = findFirebasePlayerByEmail_(needle, true);
   if (inactiveResult && inactiveResult.player) {
     return { ok: true, msg: 'Socio validado (inactivo en la escalerilla).', player: inactiveResult.player, source: 'firebase', inactive: true };
   }
@@ -1995,8 +1984,8 @@ function validateMember(email) {
   return { ok: false, msg: 'El correo no se encuentra registrado en Firebase.' };
 }
 
-function findFirebaseStaffByEmail(email) {
-  const needle = text(email).toLowerCase();
+function findFirebaseStaffByEmail_(email) {
+  const needle = text_(email).toLowerCase();
   if (!needle || !CONFIG.FIREBASE_PROJECT_ID || !CONFIG.FIREBASE_API_KEY) return null;
 
   try {
@@ -2028,8 +2017,8 @@ function findFirebaseStaffByEmail(email) {
     const results = JSON.parse(response.getContentText());
     for (let i = 0; i < results.length; i++) {
       if (!results[i].document) continue;
-      const staff = firebaseStaffFromDocument(results[i].document);
-      if (staff && staff.email && text(staff.email).toLowerCase() === email && staff.activo !== false) {
+      const staff = firebaseStaffFromDocument_(results[i].document);
+      if (staff && staff.email && text_(staff.email).toLowerCase() === email && staff.activo !== false) {
         return { staff: staff };
       }
     }
@@ -2040,56 +2029,22 @@ function findFirebaseStaffByEmail(email) {
   return null;
 }
 
-function firebaseStaffFromDocument(doc) {
+function firebaseStaffFromDocument_(doc) {
   const fields = doc.fields || {};
-  const id = text(firestoreField(fields, 'id')) || doc.name.split('/').pop();
+  const id = text_(firestoreField_(fields, 'id')) || doc.name.split('/').pop();
   return {
     id: id,
-    nombre: text(firestoreField(fields, 'nombre')),
-    email: text(firestoreField(fields, 'email')),
-    genero: text(firestoreField(fields, 'genero') || firestoreField(fields, 'gender')),
-    foto: text(firestoreField(fields, 'foto')),
-    telefono: text(firestoreField(fields, 'telefono')),
-    rut: text(firestoreField(fields, 'rut')),
-    unidad: text(firestoreField(fields, 'unidad')),
+    nombre: text_(firestoreField_(fields, 'nombre')),
+    email: text_(firestoreField_(fields, 'email')),
+    genero: text_(firestoreField_(fields, 'genero') || firestoreField_(fields, 'gender')),
+    foto: text_(firestoreField_(fields, 'foto')),
+    telefono: text_(firestoreField_(fields, 'telefono')),
+    rut: text_(firestoreField_(fields, 'rut')),
+    unidad: text_(firestoreField_(fields, 'unidad')),
     userType: 'funcionario',
-    isAdmin: firestoreBool(fields, 'isAdmin', false),
-    activo: firestoreBool(fields, 'activo', true)
+    isAdmin: firestoreBool_(fields, 'isAdmin', false),
+    activo: firestoreBool_(fields, 'activo', true)
   };
-}
-
-function debugFirebaseConnection(testEmail) {
-  const needle = (testEmail || '').toLowerCase().trim();
-  try {
-    const firestoreUrl = 'https://firestore.googleapis.com/v1/projects/'
-      + encodeURIComponent(CONFIG.FIREBASE_PROJECT_ID)
-      + '/databases/(default)/documents:runQuery?key='
-      + encodeURIComponent(CONFIG.FIREBASE_API_KEY);
-    const queryPayload = {
-      structuredQuery: {
-        from: [{ collectionId: 'ranking_players' }],
-        where: {
-          fieldFilter: {
-            field: { fieldPath: 'emailLower' },
-            op: 'EQUAL',
-            value: { stringValue: needle }
-          }
-        },
-        limit: 1
-      }
-    };
-    const response = UrlFetchApp.fetch(firestoreUrl, {
-      method: 'post', contentType: 'application/json',
-      payload: JSON.stringify(queryPayload), muteHttpExceptions: true
-    });
-    const code = response.getResponseCode();
-    const body = response.getContentText().substring(0, 500);
-    const parsed = JSON.parse(response.getContentText());
-    const hasDoc = parsed && parsed[0] && parsed[0].document;
-    return { ok: true, httpCode: code, email: needle, documentFound: hasDoc, preview: body };
-  } catch (err) {
-    return { ok: false, error: String(err), email: needle };
-  }
 }
 
 /**
@@ -2099,7 +2054,7 @@ function debugFirebaseConnection(testEmail) {
  * cambios (resultados, confirmaciones, cancelaciones) quedaban solo en la
  * planilla. Devuelve true si Firestore lo aceptó.
  */
-function updateChallengeInFirebase(challengeId, fields) {
+function updateChallengeInFirebase_(challengeId, fields) {
   if (!CONFIG.FIREBASE_PROJECT_ID || !CONFIG.FIREBASE_API_KEY || !challengeId) return false;
   try {
     const firestoreUrl = 'https://firestore.googleapis.com/v1/projects/'
@@ -2121,7 +2076,7 @@ function updateChallengeInFirebase(challengeId, fields) {
     // Solo actualiza un desafío que ya está en Firestore: uno antiguo que
     // vive solo en la planilla no debe aparecer como registro a medias.
     const response = UrlFetchApp.fetch(firestoreUrl + '&currentDocument.exists=true&' + fieldPaths.join('&'),
-      bookingFetchOptions('patch', { fields: docFields }));
+      bookingFetchOptions_('patch', { fields: docFields }));
     if (response.getResponseCode() === 404) return false;
     if (response.getResponseCode() >= 300) {
       console.warn('Error updating Firebase Firestore (' + challengeId + '): ' + response.getContentText().substring(0, 200));
@@ -2135,7 +2090,7 @@ function updateChallengeInFirebase(challengeId, fields) {
 }
 
 /** Campos de resultado de un desafío leído de la planilla, para Firestore. */
-function challengeResultFields(challenge) {
+function challengeResultFields_(challenge) {
   return {
     status: challenge.status,
     marcador: challenge.marcador || '',
@@ -2173,29 +2128,29 @@ function syncChallengesToFirestore() {
     const url = 'https://firestore.googleapis.com/v1/projects/' + encodeURIComponent(CONFIG.FIREBASE_PROJECT_ID)
       + '/databases/(default)/documents/ranking_challenges?pageSize=300&key=' + encodeURIComponent(CONFIG.FIREBASE_API_KEY)
       + (pageToken ? '&pageToken=' + encodeURIComponent(pageToken) : '');
-    const response = UrlFetchApp.fetch(url, bookingFetchOptions('get'));
+    const response = UrlFetchApp.fetch(url, bookingFetchOptions_('get'));
     if (response.getResponseCode() !== 200) {
       console.warn('syncChallengesToFirestore: Firestore ' + response.getResponseCode());
       return { ok: false, msg: 'No se pudo leer Firestore (' + response.getResponseCode() + ').' };
     }
     const body = JSON.parse(response.getContentText());
     (body.documents || []).forEach(function(d) {
-      const doc = firestoreValueToJs({ mapValue: { fields: d.fields || {} } }) || {};
-      docs[text(d.name).split('/').pop()] = doc;
+      const doc = firestoreValueToJs_({ mapValue: { fields: d.fields || {} } }) || {};
+      docs[text_(d.name).split('/').pop()] = doc;
     });
     pageToken = body.nextPageToken || '';
     if (!pageToken) break;
   }
 
   const updated = [];
-  loadAllChallenges(getChallengesSheet()).forEach(function(c) {
+  loadAllChallenges_(getChallengesSheet_()).forEach(function(c) {
     const doc = c.id && docs[c.id];
     if (!doc) return;
     const sheetStage = CHALLENGE_STATUS_STAGE[c.status];
-    const docStage = CHALLENGE_STATUS_STAGE[text(doc.status)];
+    const docStage = CHALLENGE_STATUS_STAGE[text_(doc.status)];
     if (sheetStage === undefined || sheetStage <= (docStage === undefined ? -1 : docStage)) return;
-    if (updateChallengeInFirebase(c.id, challengeResultFields(c))) {
-      updated.push(c.id + ': ' + text(doc.status) + ' → ' + c.status);
+    if (updateChallengeInFirebase_(c.id, challengeResultFields_(c))) {
+      updated.push(c.id + ': ' + text_(doc.status) + ' → ' + c.status);
     }
   });
   if (updated.length) console.log('syncChallengesToFirestore: ' + updated.join(' | '));
@@ -2208,8 +2163,8 @@ const LEAGUE_MAX_ADVANCE_DAYS = 21;
 
 /** true si el jugador con ese correo está inscrito (y no retirado) en la
  * liga. Falla cerrado: ante cualquier error responde false. */
-function isLeagueEnrolledEmail(email) {
-  const needle = text(email).toLowerCase();
+function isLeagueEnrolledEmail_(email) {
+  const needle = text_(email).toLowerCase();
   if (!needle || !CONFIG.FIREBASE_PROJECT_ID || !CONFIG.FIREBASE_API_KEY) return false;
   try {
     const url = 'https://firestore.googleapis.com/v1/projects/'
@@ -2231,7 +2186,7 @@ function isLeagueEnrolledEmail(email) {
       for (let j = 0; j < results.length; j++) {
         const doc = results[j].document;
         if (!doc) continue;
-        const enrollment = firestoreValueToJs((doc.fields || {})[LEAGUE_ENROLLMENT_FIELD]) || {};
+        const enrollment = firestoreValueToJs_((doc.fields || {})[LEAGUE_ENROLLMENT_FIELD]) || {};
         return enrollment.inscrito === true && enrollment.retirado !== true;
       }
     }
@@ -2243,8 +2198,8 @@ function isLeagueEnrolledEmail(email) {
 
 /** Busca la ficha de un socio por correo. Por defecto solo fichas activas;
  * con includeInactive también las inactivas (fuera de la escalerilla). */
-function findFirebasePlayerByEmail(email, includeInactive) {
-  const needle = text(email).toLowerCase();
+function findFirebasePlayerByEmail_(email, includeInactive) {
+  const needle = text_(email).toLowerCase();
   if (!needle || !CONFIG.FIREBASE_PROJECT_ID || !CONFIG.FIREBASE_API_KEY) return null;
 
   const fieldsToTry = ['emailLower', 'email'];
@@ -2253,7 +2208,7 @@ function findFirebasePlayerByEmail(email, includeInactive) {
   for (let attempt = 0; attempt < 2; attempt++) {
     lastConnectionError = false;
     for (let i = 0; i < fieldsToTry.length; i++) {
-      const result = queryFirebasePlayerByEmailField(fieldsToTry[i], needle, includeInactive);
+      const result = queryFirebasePlayerByEmailField_(fieldsToTry[i], needle, includeInactive);
       if (result && result.player) return result;
       if (result && result.connectionError) lastConnectionError = true;
     }
@@ -2265,7 +2220,7 @@ function findFirebasePlayerByEmail(email, includeInactive) {
   return null;
 }
 
-function queryFirebasePlayerByEmailField(fieldPath, email, includeInactive) {
+function queryFirebasePlayerByEmailField_(fieldPath, email, includeInactive) {
   try {
     const firestoreUrl = 'https://firestore.googleapis.com/v1/projects/'
       + encodeURIComponent(CONFIG.FIREBASE_PROJECT_ID)
@@ -2295,8 +2250,8 @@ function queryFirebasePlayerByEmailField(fieldPath, email, includeInactive) {
     const results = JSON.parse(response.getContentText());
     for (let i = 0; i < results.length; i++) {
       if (!results[i].document) continue;
-      const player = firebasePlayerFromDocument(results[i].document);
-      if (player && player.email && text(player.email).toLowerCase() === email && (includeInactive || isFirebasePlayerActive(player))) {
+      const player = firebasePlayerFromDocument_(results[i].document);
+      if (player && player.email && text_(player.email).toLowerCase() === email && (includeInactive || isFirebasePlayerActive_(player))) {
         return { player: player };
       }
     }
@@ -2307,26 +2262,26 @@ function queryFirebasePlayerByEmailField(fieldPath, email, includeInactive) {
   }
 }
 
-function firebasePlayerFromDocument(doc) {
+function firebasePlayerFromDocument_(doc) {
   const fields = doc.fields || {};
-  const id = text(firestoreField(fields, 'id')) || doc.name.split('/').pop();
+  const id = text_(firestoreField_(fields, 'id')) || doc.name.split('/').pop();
   return {
     id: id,
-    nombre: text(firestoreField(fields, 'nombre')),
-    email: text(firestoreField(fields, 'email')),
-    genero: text(firestoreField(fields, 'genero') || firestoreField(fields, 'gender')),
-    categoria: text(firestoreField(fields, 'categoria')),
-    mano: text(firestoreField(fields, 'mano') || firestoreField(fields, 'manoHabil')),
-    reves: text(firestoreField(fields, 'reves')),
-    foto: text(firestoreField(fields, 'foto')),
-    telefono: text(firestoreField(fields, 'telefono')),
-    isAdmin: firestoreBool(fields, 'isAdmin', false),
-    activo: firestoreBool(fields, 'activo', true),
-    participaRanking: firestoreBool(fields, 'participaRanking', true)
+    nombre: text_(firestoreField_(fields, 'nombre')),
+    email: text_(firestoreField_(fields, 'email')),
+    genero: text_(firestoreField_(fields, 'genero') || firestoreField_(fields, 'gender')),
+    categoria: text_(firestoreField_(fields, 'categoria')),
+    mano: text_(firestoreField_(fields, 'mano') || firestoreField_(fields, 'manoHabil')),
+    reves: text_(firestoreField_(fields, 'reves')),
+    foto: text_(firestoreField_(fields, 'foto')),
+    telefono: text_(firestoreField_(fields, 'telefono')),
+    isAdmin: firestoreBool_(fields, 'isAdmin', false),
+    activo: firestoreBool_(fields, 'activo', true),
+    participaRanking: firestoreBool_(fields, 'participaRanking', true)
   };
 }
 
-function firestoreField(fields, name) {
+function firestoreField_(fields, name) {
   const value = fields && fields[name];
   if (!value) return '';
   if (Object.prototype.hasOwnProperty.call(value, 'stringValue')) return value.stringValue;
@@ -2336,13 +2291,13 @@ function firestoreField(fields, name) {
   return '';
 }
 
-function firestoreBool(fields, name, fallback) {
+function firestoreBool_(fields, name, fallback) {
   const value = fields && fields[name];
   if (!value || !Object.prototype.hasOwnProperty.call(value, 'booleanValue')) return fallback;
   return value.booleanValue;
 }
 
-function isFirebasePlayerActive(player) {
+function isFirebasePlayerActive_(player) {
   return player.activo !== false;
 }
 
@@ -2357,63 +2312,63 @@ function isFirebasePlayerActive(player) {
 // con la identidad privilegiada del propio Apps Script, tras verificar que
 // quien pide el dato es el dueño de esa ficha o un administrador.
 
-function playerPrivateFirestoreUrl(playerId) {
+function playerPrivateFirestoreUrl_(playerId) {
   return 'https://firestore.googleapis.com/v1/projects/'
     + encodeURIComponent(CONFIG.FIREBASE_PROJECT_ID)
     + '/databases/(default)/documents/ranking_players_private/' + encodeURIComponent(playerId)
     + '?key=' + encodeURIComponent(CONFIG.FIREBASE_API_KEY);
 }
 
-function playerPublicFirestoreUrl(playerId) {
+function playerPublicFirestoreUrl_(playerId) {
   return 'https://firestore.googleapis.com/v1/projects/'
     + encodeURIComponent(CONFIG.FIREBASE_PROJECT_ID)
     + '/databases/(default)/documents/ranking_players/' + encodeURIComponent(playerId)
     + '?key=' + encodeURIComponent(CONFIG.FIREBASE_API_KEY);
 }
 
-function isOwnerOrAdminOfPlayer(playerId, idToken) {
-  const verifiedEmail = verifyGoogleIdToken(idToken);
+function isOwnerOrAdminOfPlayer_(playerId, idToken) {
+  const verifiedEmail = verifyGoogleIdToken_(idToken);
   if (!verifiedEmail) return false;
-  if (isAdminRequest({ idToken: idToken })) return true;
+  if (isAdminRequest_({ idToken: idToken })) return true;
   try {
-    const response = UrlFetchApp.fetch(playerPublicFirestoreUrl(playerId), bookingFetchOptions('get', undefined, idToken));
+    const response = UrlFetchApp.fetch(playerPublicFirestoreUrl_(playerId), bookingFetchOptions_('get', undefined, idToken));
     if (response.getResponseCode() !== 200) return false;
     const doc = JSON.parse(response.getContentText());
-    const value = firestoreValueToJs({ mapValue: { fields: doc.fields || {} } }) || {};
-    return text(value.emailLower || value.email).toLowerCase() === verifiedEmail;
+    const value = firestoreValueToJs_({ mapValue: { fields: doc.fields || {} } }) || {};
+    return text_(value.emailLower || value.email).toLowerCase() === verifiedEmail;
   } catch (e) {
     return false;
   }
 }
 
-function getPlayerRut(data) {
-  const playerId = text(data.playerId);
+function getPlayerRut_(data) {
+  const playerId = text_(data.playerId);
   if (!playerId) return { ok: false, msg: 'Falta el ID del jugador.' };
-  if (!isOwnerOrAdminOfPlayer(playerId, data.idToken)) {
+  if (!isOwnerOrAdminOfPlayer_(playerId, data.idToken)) {
     return { ok: false, msg: 'No tienes permiso para ver este dato.' };
   }
   try {
-    const response = UrlFetchApp.fetch(playerPrivateFirestoreUrl(playerId), bookingFetchOptions('get', undefined, data.idToken));
+    const response = UrlFetchApp.fetch(playerPrivateFirestoreUrl_(playerId), bookingFetchOptions_('get', undefined, data.idToken));
     if (response.getResponseCode() === 404) return { ok: true, rut: '' };
     if (response.getResponseCode() !== 200) return { ok: false, msg: 'No se pudo leer el RUT.' };
     const doc = JSON.parse(response.getContentText());
-    const value = firestoreValueToJs({ mapValue: { fields: doc.fields || {} } }) || {};
-    return { ok: true, rut: text(value.rut) };
+    const value = firestoreValueToJs_({ mapValue: { fields: doc.fields || {} } }) || {};
+    return { ok: true, rut: text_(value.rut) };
   } catch (e) {
     return { ok: false, msg: 'No se pudo leer el RUT: ' + e.message };
   }
 }
 
-function savePlayerRut(data) {
-  const playerId = text(data.playerId);
+function savePlayerRut_(data) {
+  const playerId = text_(data.playerId);
   if (!playerId) return { ok: false, msg: 'Falta el ID del jugador.' };
-  if (!isOwnerOrAdminOfPlayer(playerId, data.idToken)) {
+  if (!isOwnerOrAdminOfPlayer_(playerId, data.idToken)) {
     return { ok: false, msg: 'No tienes permiso para editar este dato.' };
   }
   try {
     const response = UrlFetchApp.fetch(
-      playerPrivateFirestoreUrl(playerId),
-      bookingFetchOptions('patch', { fields: { rut: { stringValue: text(data.rut) } } }, data.idToken)
+      playerPrivateFirestoreUrl_(playerId),
+      bookingFetchOptions_('patch', { fields: { rut: { stringValue: text_(data.rut) } } }, data.idToken)
     );
     if (response.getResponseCode() < 200 || response.getResponseCode() >= 300) {
       return { ok: false, msg: 'No se pudo guardar el RUT.' };
@@ -2425,23 +2380,23 @@ function savePlayerRut(data) {
 }
 
 /** Admin del sitio o integrante de la comisión de la liga. */
-function isLeagueAdminRequest(idToken) {
-  const verifiedEmail = verifyGoogleIdToken(idToken);
+function isLeagueAdminRequest_(idToken) {
+  const verifiedEmail = verifyGoogleIdToken_(idToken);
   if (!verifiedEmail) return false;
-  const league = (CONFIG.LEAGUE_ADMIN_EMAILS || []).map(email => text(email).toLowerCase());
-  return league.indexOf(verifiedEmail) >= 0 || isAdminRequest({ idToken: idToken });
+  const league = (CONFIG.LEAGUE_ADMIN_EMAILS || []).map(email => text_(email).toLowerCase());
+  return league.indexOf(verifiedEmail) >= 0 || isAdminRequest_({ idToken: idToken });
 }
 
 /** Inscripción a la liga: se escribe en el campo `ligaAAAA` de la ficha
  * (ranking_players/{id}) con la identidad del Apps Script. El dueño de la
  * ficha solo puede inscribirse/darse de baja; el admin puede cambiar todo. */
-function saveLeagueEnrollment(data) {
-  const playerId = text(data.playerId);
-  const field = text(data.field);
+function saveLeagueEnrollment_(data) {
+  const playerId = text_(data.playerId);
+  const field = text_(data.field);
   if (!playerId) return { ok: false, msg: 'Falta el ID del jugador.' };
   if (!/^liga\d{4}$/.test(field)) return { ok: false, msg: 'Temporada inválida.' };
-  const isAdmin = isLeagueAdminRequest(data.idToken);
-  if (!isAdmin && !isOwnerOrAdminOfPlayer(playerId, data.idToken)) {
+  const isAdmin = isLeagueAdminRequest_(data.idToken);
+  if (!isAdmin && !isOwnerOrAdminOfPlayer_(playerId, data.idToken)) {
     return { ok: false, msg: 'No tienes permiso para editar esta inscripción.' };
   }
   const patch = (data.patch && typeof data.patch === 'object') ? data.patch : {};
@@ -2462,15 +2417,15 @@ function saveLeagueEnrollment(data) {
     const mask = [];
     Object.keys(patch).forEach(function(k) {
       if (k === 'updatedAt') return;
-      fields[k] = jsToFirestoreValue(patch[k]);
+      fields[k] = jsToFirestoreValue_(patch[k]);
       mask.push('updateMask.fieldPaths=' + encodeURIComponent(field + '.' + k));
     });
     const doc = { fields: {} };
     doc.fields[field] = { mapValue: { fields: fields } };
     doc.fields.updatedAt = { stringValue: new Date().toISOString() };
     mask.push('updateMask.fieldPaths=updatedAt');
-    const url = playerPublicFirestoreUrl(playerId) + '&' + mask.join('&');
-    const response = UrlFetchApp.fetch(url, bookingFetchOptions('patch', doc, data.idToken));
+    const url = playerPublicFirestoreUrl_(playerId) + '&' + mask.join('&');
+    const response = UrlFetchApp.fetch(url, bookingFetchOptions_('patch', doc, data.idToken));
     const code = response.getResponseCode();
     if (code < 200 || code >= 300) {
       return { ok: false, msg: 'No se pudo guardar la inscripción (' + code + '): ' + response.getContentText().substring(0, 160) };
@@ -2487,18 +2442,18 @@ function saveLeagueEnrollment(data) {
 
 /** Convierte un valor de documento REST de Firestore (stringValue/mapValue/
  * arrayValue/...) a su equivalente JS plano, recursivamente. */
-function firestoreValueToJs(value) {
+function firestoreValueToJs_(value) {
   if (!value) return null;
   if ('stringValue' in value) return value.stringValue;
   if ('integerValue' in value) return Number(value.integerValue);
   if ('doubleValue' in value) return Number(value.doubleValue);
   if ('booleanValue' in value) return value.booleanValue;
   if ('nullValue' in value) return null;
-  if ('arrayValue' in value) return (value.arrayValue.values || []).map(firestoreValueToJs);
+  if ('arrayValue' in value) return (value.arrayValue.values || []).map(firestoreValueToJs_);
   if ('mapValue' in value) {
     const out = {};
     const fields = value.mapValue.fields || {};
-    Object.keys(fields).forEach(function(k) { out[k] = firestoreValueToJs(fields[k]); });
+    Object.keys(fields).forEach(function(k) { out[k] = firestoreValueToJs_(fields[k]); });
     return out;
   }
   return null;
@@ -2511,7 +2466,7 @@ function firestoreValueToJs(value) {
  * caso el llamador debe seguir usando los valores hardcodeados de CONFIG,
  * exactamente el comportamiento de antes de que existiera este panel.
  */
-function getDynamicScheduleConfig(idToken) {
+function getDynamicScheduleConfig_(idToken) {
   if (!CONFIG.FIREBASE_PROJECT_ID || !CONFIG.FIREBASE_API_KEY) return null;
   try {
     const url = 'https://firestore.googleapis.com/v1/projects/'
@@ -2522,11 +2477,11 @@ function getDynamicScheduleConfig(idToken) {
     // identidad del propio Apps Script (scope datastore), si no Firestore
     // rechaza la lectura por reglas de seguridad y esto cae siempre a los
     // horarios hardcodeados de CONFIG, ignorando lo configurado por el admin.
-    const response = UrlFetchApp.fetch(url, bookingFetchOptions('get', undefined, idToken));
+    const response = UrlFetchApp.fetch(url, bookingFetchOptions_('get', undefined, idToken));
     if (response.getResponseCode() !== 200) return null;
     const doc = JSON.parse(response.getContentText());
     if (!doc.fields) return null;
-    return firestoreValueToJs({ mapValue: { fields: doc.fields } });
+    return firestoreValueToJs_({ mapValue: { fields: doc.fields } });
   } catch (e) {
     console.warn('No se pudo leer la configuración dinámica de horarios:', e.message);
     return null;
@@ -2546,18 +2501,18 @@ function getDynamicScheduleConfig(idToken) {
  * Distingue "no existe" (config: null) de "falló la lectura" (ok: false),
  * para que el panel nunca guarde encima de una configuración que no pudo leer.
  */
-function getScheduleConfigPublic(idToken) {
+function getScheduleConfigPublic_(idToken) {
   try {
     const url = 'https://firestore.googleapis.com/v1/projects/'
       + encodeURIComponent(CONFIG.FIREBASE_PROJECT_ID)
       + '/databases/(default)/documents/uct_config/schedule?key='
       + encodeURIComponent(CONFIG.FIREBASE_API_KEY);
-    const response = UrlFetchApp.fetch(url, bookingFetchOptions('get', undefined, idToken));
+    const response = UrlFetchApp.fetch(url, bookingFetchOptions_('get', undefined, idToken));
     const code = response.getResponseCode();
     if (code === 404) return { ok: true, config: null };
     if (code !== 200) return { ok: false, msg: 'No se pudo leer la configuración (' + code + ').' };
     const doc = JSON.parse(response.getContentText());
-    return { ok: true, config: doc.fields ? firestoreValueToJs({ mapValue: { fields: doc.fields } }) : null };
+    return { ok: true, config: doc.fields ? firestoreValueToJs_({ mapValue: { fields: doc.fields } }) : null };
   } catch (e) {
     return { ok: false, msg: 'No se pudo leer la configuración: ' + e.message };
   }
@@ -2565,7 +2520,7 @@ function getScheduleConfigPublic(idToken) {
 
 // Horas mínimas antes del inicio de un bloque para poder reservarlo (0 = hasta
 // que empiece). Configurable desde el panel de admin; por defecto 3.
-function parseMinLeadHours(value) {
+function parseMinLeadHours_(value) {
   var n = Number(value);
   if (value === '' || value === null || value === undefined || !isFinite(n) || n < 0) return 3;
   return Math.min(n, 72);
@@ -2573,14 +2528,14 @@ function parseMinLeadHours(value) {
 
 // Canchas cerradas sin fecha de término desde "Estado de canchas" del admin:
 // { cjp1: { reason: 'Mal estado', since: ISO } }. Solo se aceptan IDs reales.
-function sanitizeClosedCourts(value) {
+function sanitizeClosedCourts_(value) {
   const out = {};
   if (!value || typeof value !== 'object') return out;
   Object.keys(value).forEach(function(courtId) {
     if (!CONFIG.CALENDARS[courtId] || !value[courtId]) return;
     out[courtId] = {
-      reason: text(value[courtId].reason).substring(0, 80),
-      since: text(value[courtId].since) || new Date().toISOString()
+      reason: text_(value[courtId].reason).substring(0, 80),
+      since: text_(value[courtId].since) || new Date().toISOString()
     };
   });
   return out;
@@ -2594,49 +2549,49 @@ const DEFAULT_CLASS_BLOCKS = [
   { day: 3, slot: '18:00', courts: ['cjp1', 'cjp2'] }
 ];
 
-function sanitizeClassBlocks(value) {
+function sanitizeClassBlocks_(value) {
   if (!Array.isArray(value)) return DEFAULT_CLASS_BLOCKS;
   return value.map(function(block) {
     return {
       day: Number(block && block.day),
-      slot: text(block && block.slot),
-      courts: (Array.isArray(block && block.courts) ? block.courts : []).map(text).filter(function(c) { return CONFIG.CALENDARS[c]; })
+      slot: text_(block && block.slot),
+      courts: (Array.isArray(block && block.courts) ? block.courts : []).map(text_).filter(function(c) { return CONFIG.CALENDARS[c]; })
     };
   }).filter(function(block) {
     return block.day >= 0 && block.day <= 6 && /^\d{1,2}:\d{2}$/.test(block.slot) && block.courts.length;
   });
 }
 
-function getClassBlocks(dynamicConfig) {
-  return dynamicConfig && Array.isArray(dynamicConfig.classBlocks) ? sanitizeClassBlocks(dynamicConfig.classBlocks) : DEFAULT_CLASS_BLOCKS;
+function getClassBlocks_(dynamicConfig) {
+  return dynamicConfig && Array.isArray(dynamicConfig.classBlocks) ? sanitizeClassBlocks_(dynamicConfig.classBlocks) : DEFAULT_CLASS_BLOCKS;
 }
 
-function isClassBlockSlot(classBlocks, courtId, dayOfWeek, slot) {
+function isClassBlockSlot_(classBlocks, courtId, dayOfWeek, slot) {
   return classBlocks.some(function(block) {
     return block.day === dayOfWeek && block.slot === slot && block.courts.indexOf(courtId) >= 0;
   });
 }
 
-function saveScheduleConfig(data) {
-  if (!isAdminRequest(data)) return { ok: false, msg: 'Acceso reservado al administrador.' };
+function saveScheduleConfig_(data) {
+  if (!isAdminRequest_(data)) return { ok: false, msg: 'Acceso reservado al administrador.' };
   try {
     const config = {
       courtSlots: data.courtSlots || {},
       maxAdvanceDays: data.maxAdvanceDays || {},
       maxBookingsPerDay: Number(data.maxBookingsPerDay) > 0 ? Number(data.maxBookingsPerDay) : 1,
-      minLeadHours: parseMinLeadHours(data.minLeadHours),
-      closedCourts: sanitizeClosedCourts(data.closedCourts),
-      classBlocks: sanitizeClassBlocks(data.classBlocks),
+      minLeadHours: parseMinLeadHours_(data.minLeadHours),
+      closedCourts: sanitizeClosedCourts_(data.closedCourts),
+      classBlocks: sanitizeClassBlocks_(data.classBlocks),
       updatedAt: new Date().toISOString(),
-      updatedBy: text(data.actorEmail || data.adminEmail)
+      updatedBy: text_(data.actorEmail || data.adminEmail)
     };
     const fields = {};
-    Object.keys(config).forEach(function(key) { fields[key] = jsToFirestoreValue(config[key]); });
+    Object.keys(config).forEach(function(key) { fields[key] = jsToFirestoreValue_(config[key]); });
     const url = 'https://firestore.googleapis.com/v1/projects/'
       + encodeURIComponent(CONFIG.FIREBASE_PROJECT_ID)
       + '/databases/(default)/documents/uct_config/schedule?key='
       + encodeURIComponent(CONFIG.FIREBASE_API_KEY);
-    const response = UrlFetchApp.fetch(url, bookingFetchOptions('patch', { fields: fields }, data.idToken));
+    const response = UrlFetchApp.fetch(url, bookingFetchOptions_('patch', { fields: fields }, data.idToken));
     if (response.getResponseCode() < 200 || response.getResponseCode() >= 300) {
       return { ok: false, msg: 'No se pudo guardar la configuración: ' + response.getContentText().substring(0, 200) };
     }
@@ -2657,55 +2612,55 @@ const BOOKING_SYNC_ALERT_AFTER = 5;
 const BOOKING_SYNC_ALERT_COOLDOWN_MS = 24 * 60 * 60 * 1000;
 const BOOKING_SYNC_PROPERTY_KEY = 'UCTENIS_BOOKING_SYNC_STATUS';
 
-function bookingDocumentId(courtId, dateStr, slot) {
-  return [text(courtId).toLowerCase(), text(dateStr), text(slot).replace(':', '')].join('_');
+function bookingDocumentId_(courtId, dateStr, slot) {
+  return [text_(courtId).toLowerCase(), text_(dateStr), text_(slot).replace(':', '')].join('_');
 }
 
-function isActiveBookingStatus(status) {
-  return BOOKING_ACTIVE_STATUSES.indexOf(text(status)) >= 0;
+function isActiveBookingStatus_(status) {
+  return BOOKING_ACTIVE_STATUSES.indexOf(text_(status)) >= 0;
 }
 
-function jsToFirestoreValue(value) {
+function jsToFirestoreValue_(value) {
   if (value === null || value === undefined) return { nullValue: null };
   if (typeof value === 'boolean') return { booleanValue: value };
   if (typeof value === 'number') {
     return Number.isInteger(value) ? { integerValue: String(value) } : { doubleValue: value };
   }
-  if (Array.isArray(value)) return { arrayValue: { values: value.map(jsToFirestoreValue) } };
+  if (Array.isArray(value)) return { arrayValue: { values: value.map(jsToFirestoreValue_) } };
   if (typeof value === 'object') {
     const fields = {};
-    Object.keys(value).forEach(function(key) { fields[key] = jsToFirestoreValue(value[key]); });
+    Object.keys(value).forEach(function(key) { fields[key] = jsToFirestoreValue_(value[key]); });
     return { mapValue: { fields: fields } };
   }
   return { stringValue: String(value) };
 }
 
-function bookingToFirestoreFields(booking) {
+function bookingToFirestoreFields_(booking) {
   const fields = {};
   Object.keys(booking || {}).forEach(function(key) {
     // El RUT sólo se usa al crear la invitación Calendar y no se persiste
     // en la colección operacional de reservas.
     if (key === 'rut') return;
-    if (booking[key] !== undefined) fields[key] = jsToFirestoreValue(booking[key]);
+    if (booking[key] !== undefined) fields[key] = jsToFirestoreValue_(booking[key]);
   });
   return fields;
 }
 
-function bookingFromFirestoreDocument(doc) {
+function bookingFromFirestoreDocument_(doc) {
   if (!doc || !doc.fields) return null;
-  const booking = firestoreValueToJs({ mapValue: { fields: doc.fields } }) || {};
-  booking.id = text(booking.id) || text(doc.name).split('/').pop();
+  const booking = firestoreValueToJs_({ mapValue: { fields: doc.fields } }) || {};
+  booking.id = text_(booking.id) || text_(doc.name).split('/').pop();
   return booking;
 }
 
-function bookingFirestoreUrl(path) {
+function bookingFirestoreUrl_(path) {
   return 'https://firestore.googleapis.com/v1/projects/'
     + encodeURIComponent(CONFIG.FIREBASE_PROJECT_ID)
     + '/databases/(default)/documents/' + path
     + '?key=' + encodeURIComponent(CONFIG.FIREBASE_API_KEY);
 }
 
-function bookingFetchOptions(method, payload, idToken) {
+function bookingFetchOptions_(method, payload, idToken) {
   const options = { method: method || 'get', muteHttpExceptions: true };
   if (payload !== undefined) {
     options.contentType = 'application/json';
@@ -2724,39 +2679,39 @@ function bookingFetchOptions(method, payload, idToken) {
   return options;
 }
 
-function getBookingDocument(id, idToken) {
+function getBookingDocument_(id, idToken) {
   if (!id) return { ok: false, notFound: true };
   try {
     const response = UrlFetchApp.fetch(
-      bookingFirestoreUrl(BOOKING_COLLECTION + '/' + encodeURIComponent(id)),
-      bookingFetchOptions('get', undefined, idToken)
+      bookingFirestoreUrl_(BOOKING_COLLECTION + '/' + encodeURIComponent(id)),
+      bookingFetchOptions_('get', undefined, idToken)
     );
     const code = response.getResponseCode();
     if (code === 404) return { ok: true, notFound: true, booking: null };
     if (code !== 200) return { ok: false, msg: 'Firestore GET ' + code + ': ' + response.getContentText().substring(0, 180) };
-    return { ok: true, booking: bookingFromFirestoreDocument(JSON.parse(response.getContentText())) };
+    return { ok: true, booking: bookingFromFirestoreDocument_(JSON.parse(response.getContentText())) };
   } catch (error) {
     return { ok: false, msg: 'No se pudo leer la reserva: ' + error.message };
   }
 }
 
-function saveBookingDocument(booking, idToken) {
+function saveBookingDocument_(booking, idToken) {
   try {
     const response = UrlFetchApp.fetch(
-      bookingFirestoreUrl(BOOKING_COLLECTION + '/' + encodeURIComponent(booking.id)),
-      bookingFetchOptions('patch', { fields: bookingToFirestoreFields(booking) }, idToken)
+      bookingFirestoreUrl_(BOOKING_COLLECTION + '/' + encodeURIComponent(booking.id)),
+      bookingFetchOptions_('patch', { fields: bookingToFirestoreFields_(booking) }, idToken)
     );
     const code = response.getResponseCode();
     if (code < 200 || code >= 300) {
       return { ok: false, msg: 'Firestore PATCH ' + code + ': ' + response.getContentText().substring(0, 220) };
     }
-    return { ok: true, booking: bookingFromFirestoreDocument(JSON.parse(response.getContentText())) };
+    return { ok: true, booking: bookingFromFirestoreDocument_(JSON.parse(response.getContentText())) };
   } catch (error) {
     return { ok: false, msg: 'No se pudo guardar la reserva: ' + error.message };
   }
 }
 
-function queryBookingDocuments(fieldPath, fieldValue, idToken) {
+function queryBookingDocuments_(fieldPath, fieldValue, idToken) {
   try {
     const url = 'https://firestore.googleapis.com/v1/projects/'
       + encodeURIComponent(CONFIG.FIREBASE_PROJECT_ID)
@@ -2767,27 +2722,27 @@ function queryBookingDocuments(fieldPath, fieldValue, idToken) {
         fieldFilter: {
           field: { fieldPath: fieldPath },
           op: 'EQUAL',
-          value: jsToFirestoreValue(fieldValue)
+          value: jsToFirestoreValue_(fieldValue)
         }
       };
     }
-    const response = UrlFetchApp.fetch(url, bookingFetchOptions('post', { structuredQuery: structuredQuery }, idToken));
+    const response = UrlFetchApp.fetch(url, bookingFetchOptions_('post', { structuredQuery: structuredQuery }, idToken));
     const code = response.getResponseCode();
     if (code !== 200) return { ok: false, bookings: [], msg: 'Firestore query ' + code + ': ' + response.getContentText().substring(0, 180) };
     const rows = JSON.parse(response.getContentText()) || [];
     return {
       ok: true,
-      bookings: rows.map(function(row) { return bookingFromFirestoreDocument(row.document); }).filter(Boolean)
+      bookings: rows.map(function(row) { return bookingFromFirestoreDocument_(row.document); }).filter(Boolean)
     };
   } catch (error) {
     return { ok: false, bookings: [], msg: 'No se pudieron consultar reservas: ' + error.message };
   }
 }
 
-function getDatabaseBookingsForDate(dateStr, idToken) {
-  const result = queryBookingDocuments('date', dateStr, idToken);
+function getDatabaseBookingsForDate_(dateStr, idToken) {
+  const result = queryBookingDocuments_('date', dateStr, idToken);
   if (!result.ok) return result;
-  result.bookings = result.bookings.filter(function(booking) { return isActiveBookingStatus(booking.status); });
+  result.bookings = result.bookings.filter(function(booking) { return isActiveBookingStatus_(booking.status); });
   return result;
 }
 
@@ -2797,7 +2752,7 @@ function getDatabaseBookingsForDate(dateStr, idToken) {
  * día — usado por el calendario semanal del panel admin para no encadenar
  * 7 llamadas remotas seguidas.
  */
-function getDatabaseBookingsForDateRange(dateFrom, dateTo, idToken) {
+function getDatabaseBookingsForDateRange_(dateFrom, dateTo, idToken) {
   try {
     const url = 'https://firestore.googleapis.com/v1/projects/'
       + encodeURIComponent(CONFIG.FIREBASE_PROJECT_ID)
@@ -2814,20 +2769,20 @@ function getDatabaseBookingsForDateRange(dateFrom, dateTo, idToken) {
         }
       }
     };
-    const response = UrlFetchApp.fetch(url, bookingFetchOptions('post', { structuredQuery: structuredQuery }, idToken));
+    const response = UrlFetchApp.fetch(url, bookingFetchOptions_('post', { structuredQuery: structuredQuery }, idToken));
     const code = response.getResponseCode();
     if (code !== 200) return { ok: false, bookings: [], msg: 'Firestore query ' + code + ': ' + response.getContentText().substring(0, 180) };
     const rows = JSON.parse(response.getContentText()) || [];
-    const bookings = rows.map(function(row) { return bookingFromFirestoreDocument(row.document); })
+    const bookings = rows.map(function(row) { return bookingFromFirestoreDocument_(row.document); })
       .filter(Boolean)
-      .filter(function(booking) { return isActiveBookingStatus(booking.status); });
+      .filter(function(booking) { return isActiveBookingStatus_(booking.status); });
     return { ok: true, bookings: bookings };
   } catch (error) {
     return { ok: false, bookings: [], msg: 'No se pudieron consultar reservas: ' + error.message };
   }
 }
 
-function publicBooking(booking) {
+function publicBooking_(booking) {
   return {
     id: booking.id,
     courtId: booking.courtId,
@@ -2841,13 +2796,13 @@ function publicBooking(booking) {
   };
 }
 
-function createBookingCalendarEvent(booking) {
+function createBookingCalendarEvent_(booking) {
   const calId = CONFIG.MAIN_CALENDAR_ID || CONFIG.CALENDARS[booking.courtId] || CONFIG.CALENDARS['cec1'];
   const calendar = CalendarApp.getCalendarById(calId);
   if (!calendar) throw new Error('Calendario maestro de canchas no encontrado.');
-  const startTime = makeLocalDate(booking.date, booking.slot);
+  const startTime = makeLocalDate_(booking.date, booking.slot);
   const endTime = new Date(startTime.getTime() + 90 * 60000);
-  const courtName = getCourtName(booking.courtId);
+  const courtName = getCourtName_(booking.courtId);
   const description = [
     'Reserva automática generada desde la plataforma web.',
     'Reserva-ID: ' + booking.id,
@@ -2869,8 +2824,8 @@ function createBookingCalendarEvent(booking) {
   });
 }
 
-function releaseChallengeBooking(bookingId, courtId) {
-  const stored = getBookingDocument(bookingId);
+function releaseChallengeBooking_(bookingId, courtId) {
+  const stored = getBookingDocument_(bookingId);
   if (stored.ok && stored.booking) {
     const booking = stored.booking;
     const now = new Date().toISOString();
@@ -2879,7 +2834,7 @@ function releaseChallengeBooking(bookingId, courtId) {
     booking.updatedAt = now;
     booking.cancelledBy = 'challenge_response';
     booking.calendarCleanupPending = Boolean(booking.calendarEventId);
-    saveBookingDocument(booking);
+    saveBookingDocument_(booking);
     const calId = CONFIG.MAIN_CALENDAR_ID || CONFIG.CALENDARS[booking.courtId] || CONFIG.CALENDARS['cec1'];
     if (booking.calendarEventId && calId) {
       const calendar = CalendarApp.getCalendarById(calId);
@@ -2889,7 +2844,7 @@ function releaseChallengeBooking(bookingId, courtId) {
     booking.calendarCleanupPending = false;
     booking.syncError = '';
     booking.updatedAt = new Date().toISOString();
-    saveBookingDocument(booking);
+    saveBookingDocument_(booking);
     return true;
   }
 
@@ -2903,7 +2858,7 @@ function releaseChallengeBooking(bookingId, courtId) {
   return false;
 }
 
-function findCalendarEventForBooking(booking) {
+function findCalendarEventForBooking_(booking) {
   const calId = CONFIG.MAIN_CALENDAR_ID || CONFIG.CALENDARS[booking.courtId] || CONFIG.CALENDARS['cec1'];
   const calendar = CalendarApp.getCalendarById(calId);
   if (!calendar) return null;
@@ -2911,9 +2866,9 @@ function findCalendarEventForBooking(booking) {
     const byId = calendar.getEventById(booking.calendarEventId);
     if (byId) return byId;
   }
-  const start = makeLocalDate(booking.date, booking.slot);
+  const start = makeLocalDate_(booking.date, booking.slot);
   const end = new Date(start.getTime() + 90 * 60000);
-  const marker = 'reserva-id: ' + text(booking.id).toLowerCase();
+  const marker = 'reserva-id: ' + text_(booking.id).toLowerCase();
   const events = calendar.getEvents(start, end);
   for (let i = 0; i < events.length; i++) {
     if ((events[i].getDescription() || '').toLowerCase().indexOf(marker) >= 0) return events[i];
@@ -2921,7 +2876,7 @@ function findCalendarEventForBooking(booking) {
   return null;
 }
 
-function recordBookingSyncRun(summary) {
+function recordBookingSyncRun_(summary) {
   const now = new Date().toISOString();
   const previousRaw = PropertiesService.getScriptProperties().getProperty(BOOKING_SYNC_PROPERTY_KEY);
   let previous = {};
@@ -2936,19 +2891,13 @@ function recordBookingSyncRun(summary) {
     cleaned: Number(summary.cleaned || 0),
     failed: Number(summary.failed || 0),
     scanned: Number(summary.scanned || 0),
-    msg: text(summary.msg)
+    msg: text_(summary.msg)
   };
   PropertiesService.getScriptProperties().setProperty(BOOKING_SYNC_PROPERTY_KEY, JSON.stringify(status));
   return status;
 }
 
-function getBookingSyncRunStatus() {
-  const raw = PropertiesService.getScriptProperties().getProperty(BOOKING_SYNC_PROPERTY_KEY);
-  if (!raw) return {};
-  try { return JSON.parse(raw); } catch (e) { return {}; }
-}
-
-function sendBookingSyncFailureAlert(booking, errorMessage) {
+function sendBookingSyncFailureAlert_(booking, errorMessage) {
   const attempts = Number(booking.syncAttempts || 0);
   if (attempts < BOOKING_SYNC_ALERT_AFTER) return false;
   const lastAlertMs = booking.syncAlertedAt ? new Date(booking.syncAlertedAt).getTime() : 0;
@@ -2965,11 +2914,11 @@ function sendBookingSyncFailureAlert(booking, errorMessage) {
         '<h2 style="color:#c0392b;">⚠️ Fallo persistente de sincronización</h2>',
         '<p>Una reserva no pudo sincronizarse correctamente con Google Calendar.</p>',
         '<table style="border-collapse:collapse;width:100%;">',
-        '<tr><td style="padding:6px;border:1px solid #ddd;">Reserva</td><td style="padding:6px;border:1px solid #ddd;"><strong>' + text(booking.id) + '</strong></td></tr>',
-        '<tr><td style="padding:6px;border:1px solid #ddd;">Cancha</td><td style="padding:6px;border:1px solid #ddd;">' + text(booking.courtId).toUpperCase() + '</td></tr>',
-        '<tr><td style="padding:6px;border:1px solid #ddd;">Fecha y hora</td><td style="padding:6px;border:1px solid #ddd;">' + text(booking.date) + ' ' + text(booking.slot) + '</td></tr>',
+        '<tr><td style="padding:6px;border:1px solid #ddd;">Reserva</td><td style="padding:6px;border:1px solid #ddd;"><strong>' + text_(booking.id) + '</strong></td></tr>',
+        '<tr><td style="padding:6px;border:1px solid #ddd;">Cancha</td><td style="padding:6px;border:1px solid #ddd;">' + text_(booking.courtId).toUpperCase() + '</td></tr>',
+        '<tr><td style="padding:6px;border:1px solid #ddd;">Fecha y hora</td><td style="padding:6px;border:1px solid #ddd;">' + text_(booking.date) + ' ' + text_(booking.slot) + '</td></tr>',
         '<tr><td style="padding:6px;border:1px solid #ddd;">Intentos</td><td style="padding:6px;border:1px solid #ddd;">' + attempts + '</td></tr>',
-        '<tr><td style="padding:6px;border:1px solid #ddd;">Error</td><td style="padding:6px;border:1px solid #ddd;">' + text(errorMessage) + '</td></tr>',
+        '<tr><td style="padding:6px;border:1px solid #ddd;">Error</td><td style="padding:6px;border:1px solid #ddd;">' + text_(errorMessage) + '</td></tr>',
         '</table><p>Revisa el panel de administración de UCTenis.</p></div>'
       ].join(''),
       name: 'UCTenis Club'
@@ -2982,10 +2931,10 @@ function sendBookingSyncFailureAlert(booking, errorMessage) {
   }
 }
 
-function retryPendingBookingSync(idToken) {
-  const result = queryBookingDocuments('', '', idToken);
+function retryPendingBookingSync_(idToken) {
+  const result = queryBookingDocuments_('', '', idToken);
   if (!result.ok) {
-    recordBookingSyncRun({ ok: false, failed: 1, msg: result.msg });
+    recordBookingSyncRun_({ ok: false, failed: 1, msg: result.msg });
     return result;
   }
   const nowMs = Date.now();
@@ -2999,7 +2948,7 @@ function retryPendingBookingSync(idToken) {
     if (booking.status === 'cancelled') return booking.calendarCleanupPending === true;
     if (['pending_calendar', 'calendar_retry'].indexOf(booking.status) < 0) return false;
     try {
-      const start = makeLocalDate(booking.date, booking.slot).getTime();
+      const start = makeLocalDate_(booking.date, booking.slot).getTime();
       return isNaN(start) || start + 90 * 60000 >= nowMs;
     } catch (e) {
       return true; // fecha ilegible: que el ciclo normal la registre como fallo
@@ -3015,37 +2964,37 @@ function retryPendingBookingSync(idToken) {
     const lock = LockService.getScriptLock();
     if (!lock.tryLock(5000)) { deferred++; return; }
     try {
-      const fresh = getBookingDocument(staleBooking.id, idToken);
+      const fresh = getBookingDocument_(staleBooking.id, idToken);
       if (!fresh.ok || !fresh.booking) return;
       const booking = fresh.booking;
 
       if (booking.status === 'cancelled' && booking.calendarCleanupPending) {
         booking.syncAttempts = Number(booking.syncAttempts || 0) + 1;
         booking.lastSyncAttemptAt = new Date().toISOString();
-        const cancelledEvent = findCalendarEventForBooking(booking);
+        const cancelledEvent = findCalendarEventForBooking_(booking);
         if (cancelledEvent) cancelledEvent.deleteEvent();
         booking.calendarCleanupPending = false;
         booking.syncError = '';
         booking.lastSuccessfulSyncAt = new Date().toISOString();
         booking.updatedAt = new Date().toISOString();
-        if (saveBookingDocument(booking, idToken).ok) cleaned++;
+        if (saveBookingDocument_(booking, idToken).ok) cleaned++;
         return;
       }
       if (['pending_calendar', 'calendar_retry'].indexOf(booking.status) < 0) return;
-      const start = makeLocalDate(booking.date, booking.slot);
+      const start = makeLocalDate_(booking.date, booking.slot);
       if (start.getTime() + 90 * 60000 < nowMs) return;
 
       booking.syncAttempts = Number(booking.syncAttempts || 0) + 1;
       booking.lastSyncAttemptAt = new Date().toISOString();
-      let event = findCalendarEventForBooking(booking);
-      if (!event) event = createBookingCalendarEvent(booking);
+      let event = findCalendarEventForBooking_(booking);
+      if (!event) event = createBookingCalendarEvent_(booking);
       booking.calendarEventId = event.getId();
       booking.status = 'confirmed';
       booking.calendarSyncedAt = new Date().toISOString();
       booking.lastSuccessfulSyncAt = booking.calendarSyncedAt;
       booking.updatedAt = booking.calendarSyncedAt;
       booking.syncError = '';
-      if (saveBookingDocument(booking, idToken).ok) confirmed++;
+      if (saveBookingDocument_(booking, idToken).ok) confirmed++;
       else failed++;
     } catch (error) {
       const booking = staleBooking;
@@ -3053,56 +3002,17 @@ function retryPendingBookingSync(idToken) {
       booking.lastSyncAttemptAt = booking.lastSyncAttemptAt || new Date().toISOString();
       booking.status = booking.status === 'cancelled' ? 'cancelled' : 'calendar_retry';
       booking.syncError = error.message;
-      sendBookingSyncFailureAlert(booking, error.message);
+      sendBookingSyncFailureAlert_(booking, error.message);
       booking.updatedAt = new Date().toISOString();
-      saveBookingDocument(booking, idToken);
+      saveBookingDocument_(booking, idToken);
       failed++;
     } finally {
       lock.releaseLock();
     }
   });
   const summary = { ok: true, confirmed: confirmed, cleaned: cleaned, failed: failed, deferred: deferred, scanned: result.bookings.length };
-  summary.runStatus = recordBookingSyncRun(summary);
+  summary.runStatus = recordBookingSyncRun_(summary);
   return summary;
-}
-
-function adminRetryBookingSync(data) {
-  if (!isAdminRequest(data)) return { ok: false, msg: 'Acceso reservado al administrador.' };
-  return retryPendingBookingSync(data.idToken);
-}
-
-function adminGetBookingSyncStatus(data) {
-  if (!isAdminRequest(data)) return { ok: false, msg: 'Acceso reservado al administrador.' };
-  const result = queryBookingDocuments('', '', data.idToken);
-  if (!result.ok) return result;
-
-  const counts = { total: result.bookings.length, confirmed: 0, pending: 0, retry: 0, cancelled: 0, cleanupPending: 0, failedAlerts: 0 };
-  const issues = [];
-  result.bookings.forEach(function(booking) {
-    if (booking.status === 'confirmed') counts.confirmed++;
-    else if (booking.status === 'pending_calendar') counts.pending++;
-    else if (booking.status === 'calendar_retry') counts.retry++;
-    else if (booking.status === 'cancelled') counts.cancelled++;
-    if (booking.calendarCleanupPending) counts.cleanupPending++;
-    if (Number(booking.syncAttempts || 0) >= BOOKING_SYNC_ALERT_AFTER) counts.failedAlerts++;
-    if (booking.status === 'pending_calendar' || booking.status === 'calendar_retry' || booking.calendarCleanupPending || booking.syncError) {
-      issues.push({
-        id: booking.id,
-        courtId: booking.courtId,
-        date: booking.date,
-        slot: booking.slot,
-        name: booking.name || '',
-        email: booking.email || '',
-        status: booking.status,
-        attempts: Number(booking.syncAttempts || 0),
-        error: booking.syncError || '',
-        lastAttemptAt: booking.lastSyncAttemptAt || '',
-        alertedAt: booking.syncAlertedAt || ''
-      });
-    }
-  });
-  issues.sort(function(a, b) { return text(b.lastAttemptAt).localeCompare(text(a.lastAttemptAt)); });
-  return { ok: true, counts: counts, issues: issues.slice(0, 50), runStatus: getBookingSyncRunStatus() };
 }
 
 /**
@@ -3110,109 +3020,28 @@ function adminGetBookingSyncStatus(data) {
  * Reintenta invitaciones pendientes y limpia eventos de reservas canceladas.
  */
 function runBookingSyncTrigger() {
-  const result = retryPendingBookingSync();
+  const result = retryPendingBookingSync_();
   if (!result.ok) console.error('runBookingSyncTrigger:', result.msg);
   return result;
-}
-
-/**
- * Importación única de reservas futuras creadas antes de que Firestore fuera
- * la fuente principal. Se puede invocar como acción administrativa con
- * days=30 (máximo 90) y es idempotente gracias al ID cancha+fecha+hora.
- */
-function adminMigrateCalendarBookings(data) {
-  if (!isAdminRequest(data)) return { ok: false, msg: 'Acceso reservado al administrador.' };
-  return migrateCalendarBookingsInternal(data, verifyGoogleIdToken(data.idToken));
-}
-
-/** Ejecutar una sola vez desde el editor después de publicar esta versión. */
-function migrateCalendarBookingsFromEditor() {
-  return migrateCalendarBookingsInternal({ days: 30 }, Session.getActiveUser().getEmail());
-}
-
-function migrateCalendarBookingsInternal(data, actorEmail) {
-  const days = Math.min(90, Math.max(1, Number(data.days) || 30));
-  const start = new Date();
-  start.setHours(0, 0, 0, 0);
-  const end = new Date(start.getTime() + days * 24 * 60 * 60 * 1000);
-  let imported = 0, skipped = 0, failed = 0, ambiguous = 0;
-
-  const mainCalId = CONFIG.MAIN_CALENDAR_ID || CONFIG.CALENDARS['cec1'];
-  try {
-    const calendar = CalendarApp.getCalendarById(mainCalId);
-    if (calendar) {
-      calendar.getEvents(start, end).forEach(function(event) {
-        const title = event.getTitle() || '';
-        if (!/reserva uctenis/i.test(title) && !/desafio/i.test(title) && !/amistoso/i.test(title)) return;
-        // No adivinar la cancha: importar un evento bajo la cancha
-        // equivocada puede "liberar" en Firestore una cancha que en
-        // realidad sigue ocupada por este mismo evento. Se deja para
-        // revisión manual del admin en vez de migrarlo mal.
-        const courtId = detectCourtFromEvent(event, true);
-        if (!courtId) { ambiguous++; return; }
-        const eventStart = event.getStartTime();
-        const dateStr = Utilities.formatDate(eventStart, 'America/Santiago', 'yyyy-MM-dd');
-        const slot = Utilities.formatDate(eventStart, 'America/Santiago', 'HH:mm');
-        const id = bookingDocumentId(courtId, dateStr, slot);
-        const existing = getBookingDocument(id, data.idToken);
-        if (!existing.ok) { failed++; return; }
-        if (existing.booking && isActiveBookingStatus(existing.booking.status)) { skipped++; return; }
-
-        const description = event.getDescription() || '';
-        const emailMatch = description.match(/correo:\s*([^\n\r]+)/i);
-        const rutMatch = description.match(/rut:\s*([^\n\r]+)/i);
-        const typeMatch = description.match(/tipo:\s*([^\n\r]+)/i);
-        const email = emailMatch ? text(emailMatch[1]).toLowerCase() : '';
-        const now = new Date().toISOString();
-        const cleanName = title.replace(/^\[[^\]]+\]\s*/i, '').replace(/^reserva uctenis\s*-\s*/i, '').trim();
-        const booking = {
-          id: id,
-          courtId: courtId,
-          date: dateStr,
-          slot: slot,
-          userId: '',
-          email: email,
-          emailLower: email,
-          name: cleanName || 'Jugador/a',
-          rut: rutMatch ? text(rutMatch[1]) : '',
-          userType: '',
-          userTypeLabel: typeMatch ? text(typeMatch[1]) : '',
-          status: 'confirmed',
-          calendarEventId: event.getId(),
-          createdAt: now,
-          updatedAt: now,
-          calendarSyncedAt: now,
-          migratedFromCalendar: true,
-          migratedBy: text(actorEmail)
-        };
-        if (saveBookingDocument(booking, data.idToken).ok) imported++;
-        else failed++;
-      });
-    }
-  } catch (error) {
-    console.warn('Migración Calendar maestro:', error.message);
-    failed++;
-  }
-  return { ok: failed === 0, imported: imported, skipped: skipped, failed: failed, ambiguous: ambiguous, days: days };
 }
 
 // =======================================================
 // 📅 CALENDARIOS — DISPONIBILIDAD Y RESERVAS
 // =======================================================
 
-function getChileOffsetStr(dateStr) {
+function getChileOffsetStr_(dateStr) {
   var noonUTC = new Date(dateStr + 'T12:00:00Z');
   var raw = Utilities.formatDate(noonUTC, 'America/Santiago', 'Z');
   return raw.slice(0, 3) + ':' + raw.slice(3);
 }
 
-function makeLocalDate(dateStr, slot) {
-  var offsetStr = getChileOffsetStr(dateStr);
+function makeLocalDate_(dateStr, slot) {
+  var offsetStr = getChileOffsetStr_(dateStr);
   return new Date(dateStr + 'T' + slot + ':00' + offsetStr);
 }
 
-function getAvailableSlots(dateStr, idToken, courtIdFilter) {
-  var offsetStr = getChileOffsetStr(dateStr);
+function getAvailableSlots_(dateStr, idToken, courtIdFilter) {
+  var offsetStr = getChileOffsetStr_(dateStr);
   var startOfDay = new Date(dateStr + 'T00:00:00' + offsetStr);
   var endOfDay   = new Date(dateStr + 'T23:59:59' + offsetStr);
   var noonUTC = new Date(dateStr + 'T12:00:00Z');
@@ -3221,11 +3050,11 @@ function getAvailableSlots(dateStr, idToken, courtIdFilter) {
   let result = { ok: true, date: dateStr, courts: {}, playable: {}, busyLabels: {}, bookingSource: 'database' };
 
   // Las reservas propias de la plataforma se leen primero desde Firestore.
-  const databaseResult = getDatabaseBookingsForDate(dateStr, idToken);
+  const databaseResult = getDatabaseBookingsForDate_(dateStr, idToken);
   const databaseBusy = {};
   if (databaseResult.ok) {
     databaseResult.bookings.forEach(function(booking) {
-      databaseBusy[text(booking.courtId) + '|' + text(booking.slot)] = true;
+      databaseBusy[text_(booking.courtId) + '|' + text_(booking.slot)] = true;
     });
   } else {
     result.bookingSource = 'calendar_fallback';
@@ -3240,9 +3069,9 @@ function getAvailableSlots(dateStr, idToken, courtIdFilter) {
     if (specialSheet) {
       const specialData = specialSheet.getDataRange().getValues();
       for (let i = 1; i < specialData.length; i++) {
-        const rowFecha = dateCellToStr(specialData[i][0], ss);
-        const rowCourt = text(specialData[i][1]);
-        const rowTipo  = text(specialData[i][2]);
+        const rowFecha = dateCellToStr_(specialData[i][0], ss);
+        const rowCourt = text_(specialData[i][1]);
+        const rowTipo  = text_(specialData[i][2]);
         if (rowFecha !== dateStr || !rowCourt) continue;
         if (rowTipo === 'all_day') specialCourts[rowCourt] = true;
         else if (rowTipo === 'closed') closedCourts[rowCourt] = true;
@@ -3250,12 +3079,12 @@ function getAvailableSlots(dateStr, idToken, courtIdFilter) {
     }
   } catch (specialErr) { /* continuar normalmente */ }
 
-  const dynamicConfig = getDynamicScheduleConfig(idToken);
+  const dynamicConfig = getDynamicScheduleConfig_(idToken);
   const courtSlotsSource = (dynamicConfig && dynamicConfig.courtSlots) || CONFIG.COURT_SLOTS;
   // Cierre indefinido desde "Estado de canchas"; una fecha especial que abre
   // todos los horarios ese día sigue mandando sobre él.
   const adminClosedCourts = (dynamicConfig && dynamicConfig.closedCourts) || {};
-  const classBlocks = getClassBlocks(dynamicConfig);
+  const classBlocks = getClassBlocks_(dynamicConfig);
   result.closedReasons = {};
 
   // Leer Calendar una sola vez desde el calendario maestro (Cancha CEC 1)
@@ -3276,7 +3105,7 @@ function getAvailableSlots(dateStr, idToken, courtIdFilter) {
     // Los cierres/aperturas de "Fechas especiales" se leen de la planilla
     // (specialCourts/closedCourts arriba); su evento en Calendar es solo un
     // reflejo. Si quedó huérfano (período ya borrado) no debe bloquear la cancha.
-    if (isSpecialPeriodMirrorEvent(e)) return;
+    if (isSpecialPeriodMirrorEvent_(e)) return;
     const rawTitle = e.getTitle() || '';
     const title = rawTitle.toLowerCase();
     const isClass = title.includes('clases uctenis') || title.includes('clase uctenis');
@@ -3286,7 +3115,7 @@ function getAvailableSlots(dateStr, idToken, courtIdFilter) {
     // canchas para ese horario aunque el evento real las esté ocupando.
     // Se trata como ocupado en las 4 canchas (falla cerrado) hasta que un
     // admin lo etiquete correctamente.
-    const eventCourt = detectCourtFromEvent(e, true);
+    const eventCourt = detectCourtFromEvent_(e, true);
     // Calendar solo informa ocupación. El rótulo "Clase" lo determina
     // classBlocks por cancha; un evento antiguo sin cancha no configura CEC.
     const timeItem = { start: e.getStartTime().getTime(), end: e.getEndTime().getTime(), label: '' };
@@ -3303,7 +3132,7 @@ function getAvailableSlots(dateStr, idToken, courtIdFilter) {
         // su horario a las franjas administradas antes de bloquear CEC.
         const configuredCourts = classBlocks.filter(function(block) {
           if (block.day !== dayOfWeek) return false;
-          const blockStart = makeLocalDate(dateStr, block.slot).getTime();
+          const blockStart = makeLocalDate_(dateStr, block.slot).getTime();
           return blockStart < timeItem.end && blockStart + 90 * 60000 > timeItem.start;
         }).reduce(function(courts, block) {
           block.courts.forEach(function(courtId) {
@@ -3336,7 +3165,7 @@ function getAvailableSlots(dateStr, idToken, courtIdFilter) {
       result.playable[courtKey] = [];
       result.busyLabels[courtKey] = {};
       if (adminClosedCourts[courtKey] && !closedCourts[courtKey]) {
-        result.closedReasons[courtKey] = text(adminClosedCourts[courtKey].reason) || 'Cerrada';
+        result.closedReasons[courtKey] = text_(adminClosedCourts[courtKey].reason) || 'Cerrada';
       }
       continue;
     }
@@ -3368,9 +3197,9 @@ function getAvailableSlots(dateStr, idToken, courtIdFilter) {
 
     let availableSlots = [];
     candidateSlots.forEach(slot => {
-      let slotStart = makeLocalDate(dateStr, slot);
+      let slotStart = makeLocalDate_(dateStr, slot);
       let slotEnd = new Date(slotStart.getTime() + 90 * 60000);
-      let isClassSlot = isClassBlockSlot(classBlocks, courtKey, dayOfWeek, slot) && !specialCourts[courtKey];
+      let isClassSlot = isClassBlockSlot_(classBlocks, courtKey, dayOfWeek, slot) && !specialCourts[courtKey];
       let busyMatch = busyTimes.find(b => (slotStart.getTime() < b.end && slotEnd.getTime() > b.start));
       let isDatabaseBooking = databaseBusy[courtKey + '|' + slot] === true;
 
@@ -3391,22 +3220,22 @@ function getAvailableSlots(dateStr, idToken, courtIdFilter) {
   return result;
 }
 
-function createBooking(data) {
+function createBooking_(data) {
   const lock = LockService.getScriptLock();
   lock.waitLock(15000);
 
   try {
-  const dateStr = text(data.date);
-  const slot = text(data.slot);
-  const courtId = text(data.courtId);
+  const dateStr = text_(data.date);
+  const slot = text_(data.slot);
+  const courtId = text_(data.courtId);
   if (!/^\d{4}-\d{2}-\d{2}$/.test(dateStr) || !/^\d{1,2}:\d{2}$/.test(slot)) {
     return { ok: false, msg: 'Fecha u horario no válido.' };
   }
   if (!CONFIG.CALENDARS[courtId]) return { ok: false, msg: 'Cancha no válida.' };
 
-  let memberCheck = validateMember(data.email);
-  const requestedEmail = text(data.email).toLowerCase();
-  const verifiedBookingEmail = verifyGoogleIdToken(data.idToken);
+  let memberCheck = validateMember_(data.email);
+  const requestedEmail = text_(data.email).toLowerCase();
+  const verifiedBookingEmail = verifyGoogleIdToken_(data.idToken);
   if (!verifiedBookingEmail) {
     return { ok: false, msg: 'Tu sesión de Google venció. Vuelve a ingresar antes de reservar.' };
   }
@@ -3414,7 +3243,7 @@ function createBooking(data) {
     return { ok: false, msg: 'La identidad de la sesión no coincide con el correo de la reserva.' };
   }
   const isVerifiedAdmin = Boolean(verifiedBookingEmail && (
-    (CONFIG.ADMINS.emails || []).map(function(email) { return text(email).toLowerCase(); }).indexOf(verifiedBookingEmail) >= 0 ||
+    (CONFIG.ADMINS.emails || []).map(function(email) { return text_(email).toLowerCase(); }).indexOf(verifiedBookingEmail) >= 0 ||
     (memberCheck.player && memberCheck.player.isAdmin === true)
   ));
 
@@ -3425,7 +3254,7 @@ function createBooking(data) {
     (memberCheck.player && memberCheck.player.userType === 'funcionario');
   // Partido del Campeonato de Liga de un jugador inscrito: puede reservarse
   // con más anticipación (ver más abajo).
-  const isLeagueBooking = text(data.motivo) === 'liga' && isLeagueEnrolledEmail(verifiedBookingEmail);
+  const isLeagueBooking = text_(data.motivo) === 'liga' && isLeagueEnrolledEmail_(verifiedBookingEmail);
   if (!memberCheck.ok && !isFuncionario) return memberCheck;
   // Si es funcionario sin estar en Sheets, aceptamos igual (su validación
   // primaria ya ocurrió via Firebase en el cliente).
@@ -3434,13 +3263,13 @@ function createBooking(data) {
     return { ok: false, msg: 'Tu cuenta @uct.cl tiene acceso de solo lectura. Escribe a un administrador de UCTenis para activarte como socio o funcionario y poder reservar canchas.' };
   }
 
-  const dynamicConfig = getDynamicScheduleConfig(data.idToken);
+  const dynamicConfig = getDynamicScheduleConfig_(data.idToken);
 
   // ── Regla: Máximo de reservas por día (configurable, por defecto 1) ──
   var maxPerDay = (dynamicConfig && Number(dynamicConfig.maxBookingsPerDay) > 0)
     ? Number(dynamicConfig.maxBookingsPerDay) : 1;
   if (!isVerifiedAdmin && data.email && data.date) {
-    const existingToday = getUserBookingsForDate(data.email, data.date, data.idToken);
+    const existingToday = getUserBookingsForDate_(data.email, data.date, data.idToken);
     // Falla cerrado: si no se pudo comprobar el límite diario, no se debe
     // asumir que el usuario no tiene reservas — eso saltaría la regla de
     // negocio justo cuando Firestore está inestable.
@@ -3468,9 +3297,9 @@ function createBooking(data) {
   }
   var userType = isVerifiedAdmin ? 'admin' : (isFuncionario ? 'funcionario' : 'socio');
   var maxAdvanceMs = MAX_ADVANCE_MS_BACKEND[userType] || MAX_ADVANCE_MS_BACKEND.socio;
-  var bookingDate = makeLocalDate(dateStr, slot);
+  var bookingDate = makeLocalDate_(dateStr, slot);
   var msUntilBooking = bookingDate.getTime() - Date.now();
-  var minLeadHours = parseMinLeadHours(dynamicConfig && dynamicConfig.minLeadHours);
+  var minLeadHours = parseMinLeadHours_(dynamicConfig && dynamicConfig.minLeadHours);
   if (msUntilBooking < minLeadHours * 60 * 60 * 1000) {
     return { ok: false, msg: minLeadHours > 0
       ? 'Las reservas deben realizarse con al menos ' + minLeadHours + ' hora' + (minLeadHours === 1 ? '' : 's') + ' de anticipación.'
@@ -3489,14 +3318,14 @@ function createBooking(data) {
 
   var noonUTC = new Date(data.date + 'T12:00:00Z');
   var dayOfWeek = parseInt(Utilities.formatDate(noonUTC, 'America/Santiago', 'u'), 10) % 7;
-  if (!isVerifiedAdmin && isClassBlockSlot(getClassBlocks(dynamicConfig), courtId, dayOfWeek, slot)) {
+  if (!isVerifiedAdmin && isClassBlockSlot_(getClassBlocks_(dynamicConfig), courtId, dayOfWeek, slot)) {
     return { ok: false, msg: "Este horario está reservado para Clases UCTenis." };
   }
 
   // Fuente única de verdad: vuelve a comprobar horario regular, fechas
   // especiales y ocupación real dentro del lock, justo antes de crear.
   // A criterio del admin, los bloques de Clases UCTenis también se pueden ocupar si siguen libres.
-  const liveAvailability = getAvailableSlots(dateStr, data.idToken, courtId);
+  const liveAvailability = getAvailableSlots_(dateStr, data.idToken, courtId);
   const liveCourtSlots = liveAvailability && liveAvailability.courts && liveAvailability.courts[courtId];
   const liveBusyLabels = (liveAvailability && liveAvailability.busyLabels && liveAvailability.busyLabels[courtId]) || {};
   const adminClassOverride = isVerifiedAdmin && liveBusyLabels[slot] === 'Clases UCTenis';
@@ -3508,16 +3337,16 @@ function createBooking(data) {
   let calendar = CalendarApp.getCalendarById(calId);
   if (!calendar) return { ok: false, msg: 'Calendario de la cancha no encontrado.' };
 
-  let startTime = makeLocalDate(data.date, data.slot);
+  let startTime = makeLocalDate_(data.date, data.slot);
   let endTime = new Date(startTime.getTime() + 90 * 60000);
   // (El chequeo de conflicto en Calendar ya lo hizo getAvailableSlots arriba
   // para esta misma cancha/horario; repetirlo aquí era una segunda llamada
   // a Calendar redundante.)
 
-  const bookingId = bookingDocumentId(courtId, dateStr, slot);
-  const currentBooking = getBookingDocument(bookingId, data.idToken);
+  const bookingId = bookingDocumentId_(courtId, dateStr, slot);
+  const currentBooking = getBookingDocument_(bookingId, data.idToken);
   if (!currentBooking.ok) return { ok: false, msg: currentBooking.msg || 'No se pudo comprobar la reserva en la base de datos.' };
-  if (currentBooking.booking && isActiveBookingStatus(currentBooking.booking.status)) {
+  if (currentBooking.booking && isActiveBookingStatus_(currentBooking.booking.status)) {
     return { ok: false, msg: 'Este horario acaba de ser reservado. Actualiza la agenda y elige otro.' };
   }
 
@@ -3528,11 +3357,11 @@ function createBooking(data) {
     courtId: courtId,
     date: dateStr,
     slot: slot,
-    userId: text(data.userId),
+    userId: text_(data.userId),
     email: requestedEmail,
     emailLower: requestedEmail,
-    name: text(data.name) || (memberCheck.player && text(memberCheck.player.nombre)) || requestedEmail,
-    rut: text(data.rut),
+    name: text_(data.name) || (memberCheck.player && text_(memberCheck.player.nombre)) || requestedEmail,
+    rut: text_(data.rut),
     userType: userType,
     userTypeLabel: tipoLabel,
     status: 'pending_calendar',
@@ -3546,51 +3375,51 @@ function createBooking(data) {
     createdBy: verifiedBookingEmail
   };
 
-  const reserved = saveBookingDocument(booking, data.idToken);
+  const reserved = saveBookingDocument_(booking, data.idToken);
   if (!reserved.ok) {
     return { ok: false, msg: 'No se pudo asegurar el horario en la base de datos. ' + reserved.msg };
   }
 
   try {
-    let event = createBookingCalendarEvent(booking);
+    let event = createBookingCalendarEvent_(booking);
     booking.calendarEventId = event.getId();
     booking.status = 'confirmed';
     booking.updatedAt = new Date().toISOString();
     booking.calendarSyncedAt = booking.updatedAt;
     booking.lastSuccessfulSyncAt = booking.updatedAt;
     booking.syncError = '';
-    const confirmed = saveBookingDocument(booking, data.idToken);
+    const confirmed = saveBookingDocument_(booking, data.idToken);
     if (!confirmed.ok) {
       try { event.deleteEvent(); } catch (rollbackError) { console.warn('No se pudo revertir Calendar:', rollbackError.message); }
       booking.status = 'calendar_retry';
       booking.calendarEventId = '';
       booking.syncError = confirmed.msg;
       booking.updatedAt = new Date().toISOString();
-      saveBookingDocument(booking, data.idToken);
+      saveBookingDocument_(booking, data.idToken);
       return {
         ok: true,
         pending: true,
         msg: 'La reserva quedó asegurada, pero su confirmación en Google Calendar está pendiente.',
-        booking: publicBooking(booking),
+        booking: publicBooking_(booking),
         eventId: ''
       };
     }
     return {
       ok: true,
       msg: '¡Reserva confirmada y agendada en Google Calendar!',
-      booking: publicBooking(booking),
+      booking: publicBooking_(booking),
       eventId: booking.calendarEventId
     };
   } catch (e) {
     booking.status = 'calendar_retry';
     booking.syncError = e.message;
     booking.updatedAt = new Date().toISOString();
-    saveBookingDocument(booking, data.idToken);
+    saveBookingDocument_(booking, data.idToken);
     return {
       ok: true,
       pending: true,
       msg: 'La reserva quedó asegurada. Google Calendar se sincronizará automáticamente.',
-      booking: publicBooking(booking),
+      booking: publicBooking_(booking),
       eventId: ''
     };
   }
@@ -3599,11 +3428,11 @@ function createBooking(data) {
   }
 }
 
-function cancelBooking(data) {
-  const verifiedEmail = verifyGoogleIdToken(data.idToken);
+function cancelBooking_(data) {
+  const verifiedEmail = verifyGoogleIdToken_(data.idToken);
   if (!verifiedEmail) return { ok: false, msg: 'Tu sesión de Google venció. Vuelve a ingresar antes de cancelar.' };
 
-  const bookingId = text(data.bookingId || data.eventId);
+  const bookingId = text_(data.bookingId || data.eventId);
 
   // saveBookingDocument hace un PATCH ciego del documento completo (sin
   // updateMask), así que leer-modificar-escribir sin lock puede perder una
@@ -3614,13 +3443,13 @@ function cancelBooking(data) {
   const lock = LockService.getScriptLock();
   lock.waitLock(15000);
   try {
-    const stored = getBookingDocument(bookingId, data.idToken);
+    const stored = getBookingDocument_(bookingId, data.idToken);
     if (!stored.ok) return { ok: false, msg: stored.msg || 'No se pudo leer la reserva.' };
 
     if (stored.booking) {
       const booking = stored.booking;
-      const ownerEmail = text(booking.email).toLowerCase();
-      if (verifiedEmail !== ownerEmail && !isAdminRequest(data)) {
+      const ownerEmail = text_(booking.email).toLowerCase();
+      if (verifiedEmail !== ownerEmail && !isAdminRequest_(data)) {
         return { ok: false, msg: 'No tienes permiso para cancelar esta reserva.' };
       }
 
@@ -3630,7 +3459,7 @@ function cancelBooking(data) {
       booking.cancelledBy = verifiedEmail;
       booking.updatedAt = now;
       booking.calendarCleanupPending = Boolean(booking.calendarEventId);
-      const cancelled = saveBookingDocument(booking, data.idToken);
+      const cancelled = saveBookingDocument_(booking, data.idToken);
       if (!cancelled.ok) return { ok: false, msg: 'No se pudo liberar la reserva en la base de datos. ' + cancelled.msg };
 
       // El horario ya quedó libre: 'cancelled' en Firestore es la fuente de
@@ -3642,26 +3471,26 @@ function cancelBooking(data) {
       return {
         ok: true,
         msg: 'Reserva cancelada y horario liberado.',
-        booking: publicBooking(booking)
+        booking: publicBooking_(booking)
       };
     }
-    return cancelLegacyCalendarBooking(data, bookingId, verifiedEmail);
+    return cancelLegacyCalendarBooking_(data, bookingId, verifiedEmail);
   } finally {
     lock.releaseLock();
   }
 }
 
-function cancelLegacyCalendarBooking(data, bookingId, verifiedEmail) {
+function cancelLegacyCalendarBooking_(data, bookingId, verifiedEmail) {
 
   // Compatibilidad temporal con reservas antiguas cuyo ID era el de Calendar.
-  const calId = CONFIG.MAIN_CALENDAR_ID || CONFIG.CALENDARS[text(data.courtId)] || CONFIG.CALENDARS['cec1'];
+  const calId = CONFIG.MAIN_CALENDAR_ID || CONFIG.CALENDARS[text_(data.courtId)] || CONFIG.CALENDARS['cec1'];
   if (!calId) return { ok: false, msg: 'Reserva no encontrada.' };
   try {
     const calendar = CalendarApp.getCalendarById(calId);
     const event = calendar && calendar.getEventById(bookingId);
     if (event) {
       const description = (event.getDescription() || '').toLowerCase();
-      if (description.indexOf(verifiedEmail) < 0 && !isAdminRequest(data)) {
+      if (description.indexOf(verifiedEmail) < 0 && !isAdminRequest_(data)) {
         return { ok: false, msg: 'No tienes permiso para cancelar esta reserva.' };
       }
       try {
@@ -3676,11 +3505,11 @@ function cancelLegacyCalendarBooking(data, bookingId, verifiedEmail) {
   }
 }
 
-function getUserBookings(data) {
-  const email = text(data && data.email).toLowerCase();
-  const verifiedEmail = verifyGoogleIdToken(data && data.idToken);
+function getUserBookings_(data) {
+  const email = text_(data && data.email).toLowerCase();
+  const verifiedEmail = verifyGoogleIdToken_(data && data.idToken);
   if (!email) return { ok: false, msg: 'Correo no proporcionado.' };
-  if (!verifiedEmail || (verifiedEmail !== email && !isAdminRequest(data))) {
+  if (!verifiedEmail || (verifiedEmail !== email && !isAdminRequest_(data))) {
     return { ok: false, msg: 'No tienes permiso para consultar estas reservas.' };
   }
 
@@ -3692,12 +3521,12 @@ function getUserBookings(data) {
   startRange.setHours(0, 0, 0, 0);
 
   try {
-    const databaseResult = queryBookingDocuments('emailLower', email, data.idToken);
+    const databaseResult = queryBookingDocuments_('emailLower', email, data.idToken);
     if (!databaseResult.ok) return { ok: false, msg: databaseResult.msg };
     databaseResult.bookings.forEach(function(booking) {
-      if (!isActiveBookingStatus(booking.status)) return;
-      const bookingStart = makeLocalDate(booking.date, booking.slot);
-      if (bookingStart >= startRange && bookingStart <= endRange) bookings.push(publicBooking(booking));
+      if (!isActiveBookingStatus_(booking.status)) return;
+      const bookingStart = makeLocalDate_(booking.date, booking.slot);
+      if (bookingStart >= startRange && bookingStart <= endRange) bookings.push(publicBooking_(booking));
     });
 
     const occupiedKeys = {};
@@ -3717,7 +3546,7 @@ function getUserBookings(data) {
         const matchesEmail = desc.toLowerCase().includes(email.toLowerCase()) ||
                              title.toLowerCase().includes(email.toLowerCase());
         if (matchesEmail) {
-          const courtKey = detectCourtFromEvent(e);
+          const courtKey = detectCourtFromEvent_(e);
           const start = e.getStartTime();
           const date = Utilities.formatDate(start, 'America/Santiago', 'yyyy-MM-dd');
           const slot = Utilities.formatDate(start, 'America/Santiago', 'HH:mm');
@@ -3743,16 +3572,16 @@ function getUserBookings(data) {
 const PLAYER_HEADERS = ['ID','Nombre','Genero','Fecha nac','Categoria','Mano Habil','Reves','Foto','Ranking','Pos. Anterior','Correo','Rut'];
 const RANKING_HEADERS = ['Posicion','Nombre','Pos. Anterior','','','ID'];
 
-function applyChallengeResultToRanking(challenge) {
-  if (text(challenge.tipo) === 'amistoso') return { ok: true, moved: false, msg: 'Partido amistoso: no se altera el ranking.' };
-  if (text(challenge.tipo) === 'campeonato') return { ok: true, moved: false, msg: 'Partido de campeonato: no se altera el ranking.' };
-  if (text(challenge.tipo) === 'liga') return { ok: true, moved: false, msg: 'Partido de liga registrado: suma en la tabla del Campeonato de Liga y no altera la escalerilla.' };
+function applyChallengeResultToRanking_(challenge) {
+  if (text_(challenge.tipo) === 'amistoso') return { ok: true, moved: false, msg: 'Partido amistoso: no se altera el ranking.' };
+  if (text_(challenge.tipo) === 'campeonato') return { ok: true, moved: false, msg: 'Partido de campeonato: no se altera el ranking.' };
+  if (text_(challenge.tipo) === 'liga') return { ok: true, moved: false, msg: 'Partido de liga registrado: suma en la tabla del Campeonato de Liga y no altera la escalerilla.' };
   if (challenge.status === 'resultado_pendiente') return { ok: true, moved: false, msg: 'Resultado pendiente de confirmación: no se altera el ranking.' };
   if (challenge.status === 'wo_retador') return { ok: true, moved: false, msg: 'W.O. del retador: gana el retado y no cambia la escalerilla.' };
   if (['completado','wo_retado'].indexOf(challenge.status) < 0) return { ok: true, moved: false, msg: 'Estado sin movimiento de ranking.' };
 
-  const genero = normalizeGender(challenge.genero);
-  const ganadorId = text(challenge.ganadorId);
+  const genero = normalizeGender_(challenge.genero);
+  const ganadorId = text_(challenge.ganadorId);
   if (!genero) return { ok: false, msg: 'Genero de desafio no valido.' };
   if (!ganadorId) return { ok: false, msg: 'Ganador no informado.' };
 
@@ -3763,50 +3592,50 @@ function applyChallengeResultToRanking(challenge) {
     ? { id: challenge.retadoId, nombre: challenge.retadoNombre }
     : { id: challenge.retadorId, nombre: challenge.retadorNombre };
 
-  const ss = getSpreadsheet();
-  const entries = readRankingEntries(ss, genero);
-  const winnerIndex = findRankingEntryIndex(entries, winner);
-  const loserIndex = findRankingEntryIndex(entries, loser);
+  const ss = getSpreadsheet_();
+  const entries = readRankingEntries_(ss, genero);
+  const winnerIndex = findRankingEntryIndex_(entries, winner);
+  const loserIndex = findRankingEntryIndex_(entries, loser);
 
   if (winnerIndex < 0 || loserIndex < 0) return { ok: false, msg: 'No se pudo ubicar a ambos jugadores en el ranking.' };
   if (winnerIndex < loserIndex) return { ok: true, moved: false, msg: 'El ganador ya estaba por encima; el ranking mantiene sus posiciones.' };
 
-  const previousMap = buildPreviousPositionMap(entries);
+  const previousMap = buildPreviousPositionMap_(entries);
   const oldWinnerPos = entries[winnerIndex].posicion;
   const oldLoserPos = entries[loserIndex].posicion;
   const moved = entries.splice(winnerIndex, 1)[0];
   entries.splice(loserIndex, 0, moved);
 
-  writeRankingEntries(ss, genero, entries, previousMap);
-  syncPlayerRankingColumns(ss, genero, entries, previousMap);
+  writeRankingEntries_(ss, genero, entries, previousMap);
+  syncPlayerRankingColumns_(ss, genero, entries, previousMap);
 
   return { ok: true, moved: true, ganadorId: winner.id, perdedorId: loser.id, from: oldWinnerPos, to: oldLoserPos };
 }
 
-function getSpreadsheet() { return SpreadsheetApp.openById(CONFIG.SHEET_MIEMBROS_ID); }
+function getSpreadsheet_() { return SpreadsheetApp.openById(CONFIG.SHEET_MIEMBROS_ID); }
 
-function getPlayersSheet(ss) {
-  const spreadsheet = ss || getSpreadsheet();
+function getPlayersSheet_(ss) {
+  const spreadsheet = ss || getSpreadsheet_();
   let sheet = spreadsheet.getSheetByName('jugadores');
   if (!sheet) sheet = spreadsheet.insertSheet('jugadores');
-  ensureSheetHeaders(sheet, PLAYER_HEADERS);
+  ensureSheetHeaders_(sheet, PLAYER_HEADERS);
   return sheet;
 }
 
-function getRankingSheet(ss, genero) {
-  const spreadsheet = ss || getSpreadsheet();
-  const name = normalizeGender(genero) === 'F' ? 'rankingfem' : 'rankingmas';
+function getRankingSheet_(ss, genero) {
+  const spreadsheet = ss || getSpreadsheet_();
+  const name = normalizeGender_(genero) === 'F' ? 'rankingfem' : 'rankingmas';
   let sheet = spreadsheet.getSheetByName(name);
   if (!sheet && name === 'rankingfem') sheet = spreadsheet.getSheetByName('rankinfem');
   if (!sheet) sheet = spreadsheet.insertSheet(name);
-  ensureSheetHeaders(sheet, RANKING_HEADERS);
+  ensureSheetHeaders_(sheet, RANKING_HEADERS);
   return sheet;
 }
 
-function ensureSheetHeaders(sheet, headers) {
+function ensureSheetHeaders_(sheet, headers) {
   const width = headers.length;
   const first = sheet.getRange(1, 1, 1, width).getValues()[0];
-  if (!text(first[0])) sheet.getRange(1, 1, 1, width).setValues([headers]);
+  if (!text_(first[0])) sheet.getRange(1, 1, 1, width).setValues([headers]);
 }
 
 // Nada en este archivo escribe en la hoja 'jugadores' dentro de una misma
@@ -3815,18 +3644,18 @@ function ensureSheetHeaders(sheet, headers) {
 // un resultado de desafío, que hoy pide el índice dos veces).
 let _playersIndexCache = null;
 let _playersIndexCacheSS = null;
-function getPlayersIndex(ss) {
-  const spreadsheet = ss || getSpreadsheet();
+function getPlayersIndex_(ss) {
+  const spreadsheet = ss || getSpreadsheet_();
   if (_playersIndexCache && _playersIndexCacheSS === spreadsheet) return _playersIndexCache;
-  const sheet = getPlayersSheet(spreadsheet);
+  const sheet = getPlayersSheet_(spreadsheet);
   const values = sheet.getDataRange().getValues();
   const players = [], byId = {}, byName = {}, byEmail = {};
   for (let i = 1; i < values.length; i++) {
-    const player = playerFromRow(values[i], i + 1);
+    const player = playerFromRow_(values[i], i + 1);
     if (!player.id && !player.nombre) continue;
     players.push(player);
     if (player.id) byId[player.id] = player;
-    if (player.nombre) byName[norm(player.nombre)] = player;
+    if (player.nombre) byName[norm_(player.nombre)] = player;
     if (player.email) byEmail[player.email.toLowerCase()] = player;
   }
   _playersIndexCache = { sheet: sheet, players: players, byId: byId, byName: byName, byEmail: byEmail };
@@ -3834,58 +3663,58 @@ function getPlayersIndex(ss) {
   return _playersIndexCache;
 }
 
-function playerFromRow(row, rowNumber) {
+function playerFromRow_(row, rowNumber) {
   return {
     rowNumber: rowNumber,
-    id: text(row[0]), nombre: text(row[1]),
-    genero: normalizeGender(row[2]),
-    fechaNacimiento: formatSheetDate(row[3]),
-    edad: calculateAge(row[3]),
-    categoria: normalizeCategory(row[4]),
-    manoHabil: text(row[5]), mano: text(row[5]),
-    reves: text(row[6]), foto: text(row[7]),
-    ranking: numberOrBlank(row[8]),
-    posicionAnterior: numberOrBlank(row[9]),
-    email: text(row[10]), rut: text(row[11])
+    id: text_(row[0]), nombre: text_(row[1]),
+    genero: normalizeGender_(row[2]),
+    fechaNacimiento: formatSheetDate_(row[3]),
+    edad: calculateAge_(row[3]),
+    categoria: normalizeCategory_(row[4]),
+    manoHabil: text_(row[5]), mano: text_(row[5]),
+    reves: text_(row[6]), foto: text_(row[7]),
+    ranking: numberOrBlank_(row[8]),
+    posicionAnterior: numberOrBlank_(row[9]),
+    email: text_(row[10]), rut: text_(row[11])
   };
 }
 
-function readRankingEntries(ss, genero) {
-  const sheet = getRankingSheet(ss, genero);
-  const playerIndex = getPlayersIndex(ss);
+function readRankingEntries_(ss, genero) {
+  const sheet = getRankingSheet_(ss, genero);
+  const playerIndex = getPlayersIndex_(ss);
   const values = sheet.getDataRange().getValues();
   const out = [];
   for (let i = 1; i < values.length; i++) {
     const row = values[i];
-    const id = text(row[5]);
-    const name = text(row[1]);
-    const meta = findPlayerReference(playerIndex, { id: id, nombre: name });
+    const id = text_(row[5]);
+    const name = text_(row[1]);
+    const meta = findPlayerReference_(playerIndex, { id: id, nombre: name });
     const resolvedId = id || (meta ? meta.id : '');
     const resolvedName = name || (meta ? meta.nombre : '');
     if (!resolvedName) continue;
     out.push({
-      id: resolvedId, nombre: resolvedName, genero: normalizeGender(genero),
-      posicion: numberOrBlank(row[0]) || out.length + 1,
-      posicionAnterior: numberOrBlank(row[2]) || (meta ? meta.posicionAnterior : '')
+      id: resolvedId, nombre: resolvedName, genero: normalizeGender_(genero),
+      posicion: numberOrBlank_(row[0]) || out.length + 1,
+      posicionAnterior: numberOrBlank_(row[2]) || (meta ? meta.posicionAnterior : '')
     });
   }
   if (!out.length) {
     playerIndex.players
-      .filter(player => player.genero === normalizeGender(genero))
-      .sort((a, b) => (numberOrBlank(a.ranking) || 9999) - (numberOrBlank(b.ranking) || 9999) || a.nombre.localeCompare(b.nombre, 'es'))
+      .filter(player => player.genero === normalizeGender_(genero))
+      .sort((a, b) => (numberOrBlank_(a.ranking) || 9999) - (numberOrBlank_(b.ranking) || 9999) || a.nombre.localeCompare(b.nombre, 'es'))
       .forEach((player, index) => {
         out.push({ id: player.id, nombre: player.nombre, genero: player.genero,
-          posicion: numberOrBlank(player.ranking) || index + 1, posicionAnterior: player.posicionAnterior || '' });
+          posicion: numberOrBlank_(player.ranking) || index + 1, posicionAnterior: player.posicionAnterior || '' });
       });
   }
   out.sort((a, b) => Number(a.posicion) - Number(b.posicion) || a.nombre.localeCompare(b.nombre, 'es'));
   return out.map((entry, index) => ({ ...entry, posicion: index + 1 }));
 }
 
-function writeRankingEntries(ss, genero, entries, previousMap) {
-  const sheet = getRankingSheet(ss, genero);
+function writeRankingEntries_(ss, genero, entries, previousMap) {
+  const sheet = getRankingSheet_(ss, genero);
   const rows = entries.map((entry, index) => {
-    const key = rankingEntryKey(entry);
+    const key = rankingEntryKey_(entry);
     const hasPrevious = previousMap && Object.prototype.hasOwnProperty.call(previousMap, key);
     const previous = hasPrevious ? previousMap[key] : (entry.posicionAnterior || entry.posicion || index + 1);
     return [index + 1, entry.nombre, previous, '', '', entry.id || ''];
@@ -3895,8 +3724,8 @@ function writeRankingEntries(ss, genero, entries, previousMap) {
   if (rows.length) sheet.getRange(2, 1, rows.length, RANKING_HEADERS.length).setValues(rows);
 }
 
-function syncPlayerRankingColumns(ss, genero, entries, previousMap) {
-  const index = getPlayersIndex(ss);
+function syncPlayerRankingColumns_(ss, genero, entries, previousMap) {
+  const index = getPlayersIndex_(ss);
   const sheet = index.sheet;
   const lastRow = sheet.getLastRow();
   if (lastRow < 2) return;
@@ -3906,11 +3735,11 @@ function syncPlayerRankingColumns(ss, genero, entries, previousMap) {
   const values = range.getValues();
   let changed = false;
   entries.forEach((entry, indexNumber) => {
-    const player = findPlayerReference(index, entry);
+    const player = findPlayerReference_(index, entry);
     if (!player) return;
     const rowIdx = player.rowNumber - 2;
     if (rowIdx < 0 || rowIdx >= values.length) return;
-    const key = rankingEntryKey(entry);
+    const key = rankingEntryKey_(entry);
     const hasPrevious = previousMap && Object.prototype.hasOwnProperty.call(previousMap, key);
     const previous = hasPrevious ? previousMap[key] : (entry.posicionAnterior || '');
     values[rowIdx][0] = indexNumber + 1;
@@ -3920,40 +3749,40 @@ function syncPlayerRankingColumns(ss, genero, entries, previousMap) {
   if (changed) range.setValues(values);
 }
 
-function buildPreviousPositionMap(entries) {
+function buildPreviousPositionMap_(entries) {
   const map = {};
-  entries.forEach(entry => { map[rankingEntryKey(entry)] = entry.posicion; });
+  entries.forEach(entry => { map[rankingEntryKey_(entry)] = entry.posicion; });
   return map;
 }
 
-function findRankingEntryIndex(entries, ref) {
-  return entries.findIndex(entry => matchesPlayerReference(entry, ref));
+function findRankingEntryIndex_(entries, ref) {
+  return entries.findIndex(entry => matchesPlayerReference_(entry, ref));
 }
 
-function findPlayerReference(index, ref) {
-  const id = text(ref && ref.id);
-  const email = text(ref && ref.email).toLowerCase();
-  const nombre = norm(ref && ref.nombre);
+function findPlayerReference_(index, ref) {
+  const id = text_(ref && ref.id);
+  const email = text_(ref && ref.email).toLowerCase();
+  const nombre = norm_(ref && ref.nombre);
   if (id && index.byId[id]) return index.byId[id];
   if (email && index.byEmail[email]) return index.byEmail[email];
   if (nombre && index.byName[nombre]) return index.byName[nombre];
   return null;
 }
 
-function matchesPlayerReference(player, ref) {
+function matchesPlayerReference_(player, ref) {
   if (!player || !ref) return false;
-  const playerId = text(player.id), refId = text(ref.id);
+  const playerId = text_(player.id), refId = text_(ref.id);
   if (playerId && refId && playerId === refId) return true;
-  const playerEmail = text(player.email).toLowerCase(), refEmail = text(ref.email).toLowerCase();
+  const playerEmail = text_(player.email).toLowerCase(), refEmail = text_(ref.email).toLowerCase();
   if (playerEmail && refEmail && playerEmail === refEmail) return true;
-  const playerName = norm(player.nombre), refName = norm(ref.nombre);
+  const playerName = norm_(player.nombre), refName = norm_(ref.nombre);
   return Boolean(playerName && refName && playerName === refName);
 }
 
-function rankingEntryKey(entry) { return text(entry.id) || norm(entry.nombre); }
+function rankingEntryKey_(entry) { return text_(entry.id) || norm_(entry.nombre); }
 
-function normalizeGender(value) {
-  const raw = text(value).toUpperCase();
+function normalizeGender_(value) {
+  const raw = text_(value).toUpperCase();
   if (raw === 'M' || raw.indexOf('MASC') === 0 || raw === 'HOMBRE' || raw === 'HOMBRES') return 'M';
   if (raw === 'F' || raw.indexOf('FEM') === 0 || raw === 'MUJER' || raw === 'MUJERES') return 'F';
   return '';
@@ -3971,9 +3800,9 @@ var CATEGORY_LABELS_GAS = {
   abierta: 'Quinta', principiante: 'Quinta'
 };
 
-function normalizeCategory(value) {
-  const raw = text(value);
-  const key = norm(raw);
+function normalizeCategory_(value) {
+  const raw = text_(value);
+  const key = norm_(raw);
   return CATEGORY_LABELS_GAS[key] || raw;
 }
 
@@ -3988,8 +3817,8 @@ function normalizeCategory(value) {
  * falsificarlo. El idToken sólo lo puede generar Firebase tras un login
  * real de Google, y Google lo firma — por eso se verifica aquí en el server.
  */
-function verifyGoogleIdToken(idToken) {
-  const token = text(idToken);
+function verifyGoogleIdToken_(idToken) {
+  const token = text_(idToken);
   if (!token || !CONFIG.FIREBASE_API_KEY) return null;
   try {
     const url = 'https://identitytoolkit.googleapis.com/v1/accounts:lookup?key=' + encodeURIComponent(CONFIG.FIREBASE_API_KEY);
@@ -4003,25 +3832,25 @@ function verifyGoogleIdToken(idToken) {
     const body = JSON.parse(response.getContentText());
     const account = body.users && body.users[0];
     if (!account || !account.email) return null;
-    return text(account.email).toLowerCase();
+    return text_(account.email).toLowerCase();
   } catch (error) {
     console.warn('Error verificando idToken de Google:', error.message);
     return null;
   }
 }
 
-function isAdminRequest(data) {
-  const verifiedEmail = verifyGoogleIdToken(data && data.idToken);
+function isAdminRequest_(data) {
+  const verifiedEmail = verifyGoogleIdToken_(data && data.idToken);
   if (!verifiedEmail) return false;
-  if (CONFIG.ADMIN_PIN && text(data.adminPin || data.pin) !== text(CONFIG.ADMIN_PIN)) return false;
-  const emails = (CONFIG.ADMINS.emails || []).map(email => text(email).toLowerCase()).filter(Boolean);
+  if (CONFIG.ADMIN_PIN && text_(data.adminPin || data.pin) !== text_(CONFIG.ADMIN_PIN)) return false;
+  const emails = (CONFIG.ADMINS.emails || []).map(email => text_(email).toLowerCase()).filter(Boolean);
   if (emails.indexOf(verifiedEmail) >= 0) return true;
 
   // Administradores delegados: el propietario asigna isAdmin=true desde la
   // ficha del usuario. El token garantiza que se consulta el correo real.
-  const playerResult = findFirebasePlayerByEmail(verifiedEmail);
+  const playerResult = findFirebasePlayerByEmail_(verifiedEmail);
   if (playerResult && playerResult.player && playerResult.player.isAdmin === true) return true;
-  const staffResult = findFirebaseStaffByEmail(verifiedEmail);
+  const staffResult = findFirebaseStaffByEmail_(verifiedEmail);
   return Boolean(staffResult && staffResult.staff && staffResult.staff.isAdmin === true);
 }
 
@@ -4029,31 +3858,31 @@ function isAdminRequest(data) {
 // 🏆 RANKING — LECTURA PÚBLICA
 // =======================================================
 
-function getRanking() {
+function getRanking_() {
   try {
     const ss = SpreadsheetApp.openById(CONFIG.SHEET_MIEMBROS_ID);
     const maleSheet = ss.getSheetByName('rankingmas');
     const femaleSheet = ss.getSheetByName('rankingfem') || ss.getSheetByName('rankinfem');
     const playersSheet = ss.getSheetByName('jugadores');
-    const statsById = getChallengeStatsByPlayer();
+    const statsById = getChallengeStatsByPlayer_();
 
     const playersMap = {}, playersByName = {};
     if (playersSheet) {
       const pdata = playersSheet.getDataRange().getValues();
       for (let i = 1; i < pdata.length; i++) {
         const row = pdata[i];
-        const id = text(row[0]);
+        const id = text_(row[0]);
         if (!id) continue;
         const player = {
-          id: id, nombre: text(row[1]), genero: text(row[2]),
-          fechaNacimiento: formatSheetDate(row[3]), edad: calculateAge(row[3]),
-          categoria: normalizeCategory(row[4]), manoHabil: text(row[5]), mano: text(row[5]),
-          reves: text(row[6]), foto: photoFor(id, row[7]),
-          ranking: numberOrBlank(row[8]), posicionAnterior: numberOrBlank(row[9]),
-          email: text(row[10])
+          id: id, nombre: text_(row[1]), genero: text_(row[2]),
+          fechaNacimiento: formatSheetDate_(row[3]), edad: calculateAge_(row[3]),
+          categoria: normalizeCategory_(row[4]), manoHabil: text_(row[5]), mano: text_(row[5]),
+          reves: text_(row[6]), foto: photoFor_(id, row[7]),
+          ranking: numberOrBlank_(row[8]), posicionAnterior: numberOrBlank_(row[9]),
+          email: text_(row[10])
         };
         playersMap[id] = player;
-        if (player.nombre) playersByName[norm(player.nombre)] = player;
+        if (player.nombre) playersByName[norm_(player.nombre)] = player;
       }
     }
 
@@ -4063,11 +3892,11 @@ function getRanking() {
       const data = sheet.getDataRange().getValues();
       for (let i = 1; i < data.length; i++) {
         const r = data[i];
-        const posicion = numberOrBlank(r[0]);
-        const nombreRanking = text(r[1]);
-        const posicionAnterior = numberOrBlank(r[2]);
+        const posicion = numberOrBlank_(r[0]);
+        const nombreRanking = text_(r[1]);
+        const posicionAnterior = numberOrBlank_(r[2]);
         const id = r[5] ? r[5].toString().trim() : '';
-        const meta = playersMap[id] || playersByName[norm(nombreRanking)] || {};
+        const meta = playersMap[id] || playersByName[norm_(nombreRanking)] || {};
         const resolvedId = id || meta.id || '';
         const nombre = nombreRanking || meta.nombre || '';
         const stats = statsById[resolvedId] || { pts: 0, pj: 0, pg: 0, pp: 0 };
@@ -4076,9 +3905,9 @@ function getRanking() {
           id: resolvedId, nombre: nombre, posicion: posicion,
           posicionAnterior: posicionAnterior || meta.posicionAnterior || '',
           genero: genero, fechaNacimiento: meta.fechaNacimiento || '',
-          edad: meta.edad || '', categoria: normalizeCategory(meta.categoria || ''),
+          edad: meta.edad || '', categoria: normalizeCategory_(meta.categoria || ''),
           manoHabil: meta.manoHabil || '', mano: meta.mano || meta.manoHabil || '',
-          reves: meta.reves || '', foto: resolvedId ? photoFor(resolvedId, meta.foto) : '',
+          reves: meta.reves || '', foto: resolvedId ? photoFor_(resolvedId, meta.foto) : '',
           email: meta.email || '', pts: stats.pts, pj: stats.pj, pg: stats.pg, pp: stats.pp
         });
       }
@@ -4094,9 +3923,9 @@ function getRanking() {
   }
 }
 
-function getChallengeStatsByPlayer() {
+function getChallengeStatsByPlayer_() {
   const stats = {};
-  const sheet = getChallengesSheet();
+  const sheet = getChallengesSheet_();
   const values = sheet.getDataRange().getValues();
   function ensure(id) {
     if (!id) return null;
@@ -4104,7 +3933,7 @@ function getChallengeStatsByPlayer() {
     return stats[id];
   }
   for (let i = 1; i < values.length; i++) {
-    const challenge = challengeFromRow(values[i]);
+    const challenge = challengeFromRow_(values[i]);
     if (['completado','wo_retador','wo_retado'].indexOf(challenge.status) < 0) continue;
     const retador = ensure(challenge.retadorId);
     const retado = ensure(challenge.retadoId);
@@ -4126,7 +3955,7 @@ function getChallengeStatsByPlayer() {
 // 🛠️ UTILIDADES GENERALES
 // =======================================================
 
-function text(value) {
+function text_(value) {
   if (value === null || value === undefined) return '';
   return value.toString().replace(/\s+/g, ' ').trim();
 }
@@ -4134,18 +3963,18 @@ function text(value) {
 /** Lee una celda de fecha como 'yyyy-MM-dd', tolerando que Sheets la haya
  * auto-convertido a un objeto Date (ocurre al escribir texto ISO en una
  * celda sin formato de texto forzado). */
-function dateCellToStr(value, ss) {
+function dateCellToStr_(value, ss) {
   if (value instanceof Date) {
     return Utilities.formatDate(value, ss.getSpreadsheetTimeZone(), 'yyyy-MM-dd');
   }
-  return text(value);
+  return text_(value);
 }
 
-function norm(value) {
-  return text(value).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+function norm_(value) {
+  return text_(value).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
 }
 
-function numberOrBlank(value) {
+function numberOrBlank_(value) {
   if (value === null || value === undefined || value === '') return '';
   const n = Number(value);
   return Number.isFinite(n) ? n : '';
@@ -4154,32 +3983,32 @@ function numberOrBlank(value) {
 /** Hora del partido como 'HH:mm'. Sheets convierte '19:30' en una hora
  * (Date del 30-12-1899) y con text() quedaba "Sat Dec 30 1899 19:47:15 GMT-0442":
  * la web y challengeMatchTimeHasPassed() no podían leer la hora. */
-function formatSheetSlot(value) {
+function formatSheetSlot_(value) {
   if (Object.prototype.toString.call(value) === '[object Date]' && !isNaN(value)) {
-    if (!formatSheetSlot._tz) {
-      try { formatSheetSlot._tz = SpreadsheetApp.openById(CONFIG.SHEET_MIEMBROS_ID).getSpreadsheetTimeZone(); }
-      catch (e) { formatSheetSlot._tz = Session.getScriptTimeZone(); }
+    if (!formatSheetSlot_._tz) {
+      try { formatSheetSlot_._tz = SpreadsheetApp.openById(CONFIG.SHEET_MIEMBROS_ID).getSpreadsheetTimeZone(); }
+      catch (e) { formatSheetSlot_._tz = Session.getScriptTimeZone(); }
     }
-    return Utilities.formatDate(value, formatSheetSlot._tz, 'HH:mm');
+    return Utilities.formatDate(value, formatSheetSlot_._tz, 'HH:mm');
   }
-  return text(value);
+  return text_(value);
 }
 
-function formatSheetDate(value) {
+function formatSheetDate_(value) {
   if (!value) return '';
   if (Object.prototype.toString.call(value) === '[object Date]' && !isNaN(value)) {
     return Utilities.formatDate(value, Session.getScriptTimeZone(), 'yyyy-MM-dd');
   }
-  return text(value);
+  return text_(value);
 }
 
-function calculateAge(value) {
+function calculateAge_(value) {
   if (!value) return '';
   let birth = null;
   if (Object.prototype.toString.call(value) === '[object Date]' && !isNaN(value)) {
     birth = value;
   } else {
-    const raw = text(value).replace(/-/g, '/');
+    const raw = text_(value).replace(/-/g, '/');
     const parts = raw.split('/');
     if (parts.length === 3) {
       const day = Number(parts[0]), month = Number(parts[1]) - 1, year = Number(parts[2]);
@@ -4194,8 +4023,8 @@ function calculateAge(value) {
   return age > 0 ? age : '';
 }
 
-function photoFor(id, value) {
-  const raw = text(value);
+function photoFor_(id, value) {
+  const raw = text_(value);
   if (/^https?:\/\//i.test(raw)) return raw;
   if (raw && raw.indexOf('fotos/') === 0) return raw;
   return id ? 'fotos/' + id + '.png' : '';
@@ -4210,7 +4039,7 @@ function photoFor(id, value) {
  * Instalar como trigger: Tiempo → Día → entre 8 y 9 AM
  */
 function sendChallengeReminders() {
-  const sheet = getChallengesSheet();
+  const sheet = getChallengesSheet_();
   const values = sheet.getDataRange().getValues();
   const tomorrow = new Date();
   tomorrow.setDate(tomorrow.getDate() + 1);
@@ -4218,7 +4047,7 @@ function sendChallengeReminders() {
   const RANKING_URL = 'https://uctenis.github.io/reservas-canchas/ranking.html#desafios';
 
   for (let i = 1; i < values.length; i++) {
-    const challenge = challengeFromRow(values[i]);
+    const challenge = challengeFromRow_(values[i]);
     if (challenge.status !== 'aceptado') continue;
     if (!challenge.fecha || challenge.fecha.substring(0, 10) !== tomorrowStr) continue;
 
@@ -4228,8 +4057,8 @@ function sendChallengeReminders() {
     ].forEach(function(j) {
       if (!j.email) return;
       try {
-        const tipoLabel = text(challenge.tipo) === 'amistoso' ? 'amistoso'
-          : (text(challenge.tipo) === 'liga' ? 'partido del Campeonato de Liga' : 'desafío de ranking');
+        const tipoLabel = text_(challenge.tipo) === 'amistoso' ? 'amistoso'
+          : (text_(challenge.tipo) === 'liga' ? 'partido del Campeonato de Liga' : 'desafío de ranking');
         const htmlBody = [
           '<div style="font-family:Arial,sans-serif;max-width:520px;margin:0 auto;border:1px solid #e0e0e0;border-radius:10px;overflow:hidden;">',
           '<div style="background:#1a6b3a;padding:24px;text-align:center;"><h1 style="color:#fff;margin:0;font-size:22px;">🎾 UCTenis</h1>',
@@ -4259,22 +4088,22 @@ function sendChallengeReminders() {
  * Instalar como trigger: Tiempo → Día → entre 12 y 13 PM (además del de las 8 AM)
  */
 function sendExpiringChallengeAlerts() {
-  const sheet = getChallengesSheet();
+  const sheet = getChallengesSheet_();
   const values = sheet.getDataRange().getValues();
   const now = new Date().getTime();
   const WARN_BEFORE_MS = 12 * 60 * 60 * 1000;
   const RANKING_URL = 'https://uctenis.github.io/reservas-canchas/ranking.html#desafios';
 
   for (let i = 1; i < values.length; i++) {
-    const challenge = challengeFromRow(values[i]);
+    const challenge = challengeFromRow_(values[i]);
     if (challenge.status !== 'pendiente' || !challenge.retadoEmail) continue;
-    const createdAt = challengeTime(challenge.creado || challenge.actualizado);
+    const createdAt = challengeTime_(challenge.creado || challenge.actualizado);
     if (!createdAt) continue;
     const remaining = CHALLENGE_RESPONSE_MS - (now - createdAt);
     if (remaining <= 0 || remaining > WARN_BEFORE_MS) continue;
     const horas = Math.ceil(remaining / (60 * 60 * 1000));
-    const tipoLabel = text(challenge.tipo) === 'amistoso' ? 'amistoso'
-      : (text(challenge.tipo) === 'liga' ? 'partido de liga' : 'desafío');
+    const tipoLabel = text_(challenge.tipo) === 'amistoso' ? 'amistoso'
+      : (text_(challenge.tipo) === 'liga' ? 'partido de liga' : 'desafío');
     try {
       const htmlBody = [
         '<div style="font-family:Arial,sans-serif;max-width:520px;margin:0 auto;border:1px solid #e0e0e0;border-radius:10px;overflow:hidden;">',
@@ -4298,20 +4127,20 @@ function sendExpiringChallengeAlerts() {
 const BIRTHDAY_SITE_URL = 'https://uctenis.github.io/reservas-canchas/';
 
 /** Lista todas las fichas de ranking_players (con identidad del Apps Script). */
-function listAllFirebasePlayerDocs() {
+function listAllFirebasePlayerDocs_() {
   const docs = [];
   let pageToken = '';
   for (let guard = 0; guard < 20; guard++) {
     const url = 'https://firestore.googleapis.com/v1/projects/' + encodeURIComponent(CONFIG.FIREBASE_PROJECT_ID)
       + '/databases/(default)/documents/ranking_players?pageSize=300&key=' + encodeURIComponent(CONFIG.FIREBASE_API_KEY)
       + (pageToken ? '&pageToken=' + encodeURIComponent(pageToken) : '');
-    const response = UrlFetchApp.fetch(url, bookingFetchOptions('get'));
+    const response = UrlFetchApp.fetch(url, bookingFetchOptions_('get'));
     if (response.getResponseCode() !== 200) {
       throw new Error('Firestore ' + response.getResponseCode() + ': ' + response.getContentText().substring(0, 160));
     }
     const body = JSON.parse(response.getContentText());
     (body.documents || []).forEach(function(d) {
-      docs.push(firestoreValueToJs({ mapValue: { fields: d.fields || {} } }) || {});
+      docs.push(firestoreValueToJs_({ mapValue: { fields: d.fields || {} } }) || {});
     });
     pageToken = body.nextPageToken || '';
     if (!pageToken) break;
@@ -4319,7 +4148,7 @@ function listAllFirebasePlayerDocs() {
   return docs;
 }
 
-function escapeHtmlBday(value) {
+function escapeHtmlBday_(value) {
   return String(value == null ? '' : value).replace(/[&<>"']/g, function(c) {
     return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
   });
@@ -4327,8 +4156,8 @@ function escapeHtmlBday(value) {
 
 /** true si hoy (hora de Chile) es el cumpleaños de `birth` (yyyy-MM-dd).
  * Quien nace un 29 de febrero celebra el 28 en los años no bisiestos. */
-function isBirthdayToday(birth, now) {
-  const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(text(birth));
+function isBirthdayToday_(birth, now) {
+  const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(text_(birth));
   if (!m) return false;
   const today = Utilities.formatDate(now, 'America/Santiago', 'yyyy-MM-dd').split('-').map(Number);
   const month = Number(m[2]);
@@ -4339,7 +4168,7 @@ function isBirthdayToday(birth, now) {
   return today[1] === month && today[2] === day;
 }
 
-function birthdayHeadline(player) {
+function birthdayHeadline_(player) {
   const lines = [
     'Que este año te traiga puntos ganadores y cero dobles faltas',
     'Hoy el marcador es 40-0 a tu favor',
@@ -4351,11 +4180,11 @@ function birthdayHeadline(player) {
   return lines[seed % lines.length];
 }
 
-function buildBirthdayEmail(player, now) {
-  const first = escapeHtmlBday(text(player.nombre).split(/\s+/)[0] || 'amigo/a');
-  const birth = /^(\d{4})/.exec(text(player.fechaNacimiento));
+function buildBirthdayEmail_(player, now) {
+  const first = escapeHtmlBday_(text_(player.nombre).split(/\s+/)[0] || 'amigo/a');
+  const birth = /^(\d{4})/.exec(text_(player.fechaNacimiento));
   const age = birth ? Number(Utilities.formatDate(now, 'America/Santiago', 'yyyy')) - Number(birth[1]) : 0;
-  const female = text(player.genero || player.gender).toUpperCase().charAt(0) === 'F';
+  const female = text_(player.genero || player.gender).toUpperCase().charAt(0) === 'F';
   const pos = Number(player.posicion != null && player.posicion !== '' ? player.posicion : player.pos);
   const detalles = [];
   if (age > 0 && age < 100) detalles.push('Hoy cumples <strong>' + age + '</strong> y el club entero lo celebra contigo.');
@@ -4367,7 +4196,7 @@ function buildBirthdayEmail(player, now) {
     detalles.push('Y como ya estás en el <strong>Campeonato de Liga 2026</strong>, cada partido de este año suma para tu historia.');
   }
   const detalleHtml = detalles.map(function(d) { return '<p style="margin:0 0 12px;font-size:15px;line-height:1.6;color:#33443b;">' + d + '</p>'; }).join('');
-  const headline = birthdayHeadline(player);
+  const headline = birthdayHeadline_(player);
   const html = [
     '<div style="background:#f3f6f4;padding:24px 12px;font-family:Arial,Helvetica,sans-serif;">',
     '<div style="max-width:560px;margin:0 auto;background:#ffffff;border-radius:16px;overflow:hidden;box-shadow:0 6px 24px rgba(10,23,18,.12);">',
@@ -4388,8 +4217,8 @@ function buildBirthdayEmail(player, now) {
     '</div>',
     '</div></div>'
   ].join('');
-  const plain = '¡Feliz cumpleaños, ' + text(player.nombre).split(/\s+/)[0] + '! ' + headline + '. Todo el equipo de UCTenis te manda un abrazo. Reserva tu cancha: ' + BIRTHDAY_SITE_URL + 'reservas.html';
-  return { subject: '🎂 ¡Feliz cumpleaños, ' + text(player.nombre).split(/\s+/)[0] + '! — UCTenis', html: html, plain: plain };
+  const plain = '¡Feliz cumpleaños, ' + text_(player.nombre).split(/\s+/)[0] + '! ' + headline + '. Todo el equipo de UCTenis te manda un abrazo. Reserva tu cancha: ' + BIRTHDAY_SITE_URL + 'reservas.html';
+  return { subject: '🎂 ¡Feliz cumpleaños, ' + text_(player.nombre).split(/\s+/)[0] + '! — UCTenis', html: html, plain: plain };
 }
 
 /** Envía el saludo a quien cumple años hoy. Seguro de re-ejecutar: guarda una
@@ -4399,17 +4228,17 @@ function sendBirthdayGreetings() {
   const props = PropertiesService.getScriptProperties();
   const year = Utilities.formatDate(now, 'America/Santiago', 'yyyy');
   let players;
-  try { players = listAllFirebasePlayerDocs(); } catch (e) { console.error('sendBirthdayGreetings:', e.message); return { ok: false, msg: e.message }; }
+  try { players = listAllFirebasePlayerDocs_(); } catch (e) { console.error('sendBirthdayGreetings:', e.message); return { ok: false, msg: e.message }; }
   let sent = 0;
   players.forEach(function(player) {
     try {
-      const email = text(player.email).toLowerCase();
+      const email = text_(player.email).toLowerCase();
       if (!email || !/@/.test(email) || /@uctenis\.local$/.test(email)) return;
       if (player.activo === false || player.activo === 'false') return;
-      if (!isBirthdayToday(player.fechaNacimiento, now)) return;
-      const key = 'bday_' + text(player.id || email) + '_' + year;
+      if (!isBirthdayToday_(player.fechaNacimiento, now)) return;
+      const key = 'bday_' + text_(player.id || email) + '_' + year;
       if (props.getProperty(key)) return;
-      const mail = buildBirthdayEmail(player, now);
+      const mail = buildBirthdayEmail_(player, now);
       MailApp.sendEmail({ to: email, subject: mail.subject, htmlBody: mail.html, body: mail.plain, name: 'UCTenis Club' });
       props.setProperty(key, '1');
       sent++;
@@ -4418,21 +4247,12 @@ function sendBirthdayGreetings() {
   return { ok: true, sent: sent };
 }
 
-/** Prueba: envía un saludo de ejemplo a `toEmail` (por defecto el 1er admin). */
-function previewBirthdayEmail(toEmail) {
-  const to = toEmail || (CONFIG.ADMINS.emails || [])[0];
-  const sample = { id: 'demo', nombre: 'David Silva', fechaNacimiento: '1990-' + Utilities.formatDate(new Date(), 'America/Santiago', 'MM-dd'), genero: 'M', posicion: 3, liga2026: { inscrito: true } };
-  const mail = buildBirthdayEmail(sample, new Date());
-  MailApp.sendEmail({ to: to, subject: '[PRUEBA] ' + mail.subject, htmlBody: mail.html, body: mail.plain, name: 'UCTenis Club' });
-  return 'Enviado a ' + to;
-}
-
 /**
  * Función unificada para el trigger diario.
  * Instalar como trigger: Tiempo → Día → entre 8 y 9 AM
  */
 function runDailyTrigger() {
-  try { retryPendingBookingSync(); } catch(e) { console.error('retryPendingBookingSync:', e.message); }
+  try { retryPendingBookingSync_(); } catch(e) { console.error('retryPendingBookingSync:', e.message); }
   try { sendChallengeReminders(); } catch(e) { console.error('sendChallengeReminders:', e.message); }
   try { sendExpiringChallengeAlerts(); } catch(e) { console.error('sendExpiringChallengeAlerts:', e.message); }
   try { sendDailyCourtDigest(); } catch(e) { console.error('sendDailyCourtDigest:', e.message); }
@@ -4446,7 +4266,7 @@ function runDailyTrigger() {
  * Instalar como trigger: Tiempo → Semana → Lunes → entre 8 y 9 AM
  */
 function sendWeeklyChallengesSummary() {
-  const sheet = getChallengesSheet();
+  const sheet = getChallengesSheet_();
   const values = sheet.getDataRange().getValues();
   const adminEmails = (CONFIG.ADMINS.emails || []).filter(Boolean).join(',');
   if (!adminEmails) return;
@@ -4456,9 +4276,9 @@ function sendWeeklyChallengesSummary() {
 
   const completados = [], activos = [], disputados = [];
   for (let i = 1; i < values.length; i++) {
-    const c = challengeFromRow(values[i]);
+    const c = challengeFromRow_(values[i]);
     if (!c.id) continue;
-    const tipo = text(c.tipo) === 'amistoso' ? '[Amistoso]' : (text(c.tipo) === 'liga' ? '[Liga]' : '[Ranking]');
+    const tipo = text_(c.tipo) === 'amistoso' ? '[Amistoso]' : (text_(c.tipo) === 'liga' ? '[Liga]' : '[Ranking]');
     if (['completado','wo_retado','wo_retador'].indexOf(c.status) >= 0) {
       const at = new Date(c.fechaConfirmacion || c.actualizado || '');
       if (!isNaN(at) && at >= weekAgo) completados.push(tipo + ' ' + (c.retadorNombre||'?') + ' vs ' + (c.retadoNombre||'?') + ' — ' + (c.marcador||'W.O.'));
@@ -4497,7 +4317,7 @@ function sendWeeklyChallengesSummary() {
  * Instalar como trigger: Tiempo → Mes → Día 1 → entre 8 y 9 AM
  */
 function sendMonthlyPlayerStats() {
-  const sheet = getChallengesSheet();
+  const sheet = getChallengesSheet_();
   const values = sheet.getDataRange().getValues();
   const now = new Date();
   const firstOfThisMonth = new Date(now.getFullYear(), now.getMonth(), 1);
@@ -4513,7 +4333,7 @@ function sendMonthlyPlayerStats() {
   }
 
   for (let i = 1; i < values.length; i++) {
-    const c = challengeFromRow(values[i]);
+    const c = challengeFromRow_(values[i]);
     if (['completado','wo_retado','wo_retador'].indexOf(c.status) < 0) continue;
     const at = new Date(c.fechaConfirmacion || c.actualizado || '');
     if (isNaN(at) || at < firstOfLastMonth || at >= firstOfThisMonth) continue;
@@ -4527,7 +4347,7 @@ function sendMonthlyPlayerStats() {
     if (perEmail && stats[perEmail]) stats[perEmail].pp++;
   }
 
-  const rankingData = getRanking();
+  const rankingData = getRanking_();
   const rkMap = {};
   [(rankingData.male||[]), (rankingData.female||[])].forEach(function(list) {
     list.forEach(function(p) { if (p.email) rkMap[p.email.toLowerCase()] = p; });
@@ -4571,7 +4391,7 @@ function sendMonthlyPlayerStats() {
  * Devuelve true si la cancha está completamente cerrada (todos los días sin slots).
  * Usado para omitirla en los correos de agenda.
  */
-function isCourtClosed(courtKey) {
+function isCourtClosed_(courtKey) {
   const slots = CONFIG.COURT_SLOTS && CONFIG.COURT_SLOTS[courtKey];
   if (!slots) return false;
   return Object.values(slots).every(function(daySlots) { return !daySlots || daySlots.length === 0; });
@@ -4584,21 +4404,21 @@ function isCourtClosed(courtKey) {
  * @param {string} dateStr - Fecha en formato 'yyyy-MM-dd'
  * @returns {Array}
  */
-function getBookingsForDate(dateStr) {
-  const offsetStr = getChileOffsetStr(dateStr);
+function getBookingsForDate_(dateStr) {
+  const offsetStr = getChileOffsetStr_(dateStr);
   const startOfDay = new Date(dateStr + 'T00:00:00' + offsetStr);
   const endOfDay   = new Date(dateStr + 'T23:59:59' + offsetStr);
 
   const bookings = [];
   const occupiedKeys = {};
-  const databaseResult = getDatabaseBookingsForDate(dateStr);
+  const databaseResult = getDatabaseBookingsForDate_(dateStr);
   if (databaseResult.ok) {
     databaseResult.bookings.forEach(function(booking) {
       const key = booking.courtId + '|' + booking.slot;
       bookings.push({
         id: booking.id,
         courtKey: booking.courtId,
-        courtName: getCourtName(booking.courtId),
+        courtName: getCourtName_(booking.courtId),
         slot: booking.slot,
         nombre: booking.name || 'Jugador/a',
         email: booking.email || '',
@@ -4625,7 +4445,7 @@ function getBookingsForDate(dateStr) {
         // Incluir reservas UCTenis, desafíos y amistosos
         if (!titleLower.includes('reserva uctenis') && !titleLower.includes('desafio') && !titleLower.includes('amistoso') && !titleLower.includes('partido de liga')) return;
 
-        const courtKey = detectCourtFromEvent(ev);
+        const courtKey = detectCourtFromEvent_(ev);
         const desc = ev.getDescription() || '';
         const emailMatch = desc.match(/correo:\s*([^\n\r]+)/i);
         const rutMatch = desc.match(/rut:\s*([^\n\r]+)/i);
@@ -4645,7 +4465,7 @@ function getBookingsForDate(dateStr) {
 
         bookings.push({
           courtKey: courtKey,
-          courtName: getCourtName(courtKey),
+          courtName: getCourtName_(courtKey),
           slot: slot,
           nombre: nombre,
           email: email,
@@ -4662,7 +4482,7 @@ function getBookingsForDate(dateStr) {
   }
 
   // Excluir canchas completamente cerradas (ej: CEC mientras están fuera de servicio)
-  const activeBookings = bookings.filter(function(b) { return !isCourtClosed(b.courtKey); });
+  const activeBookings = bookings.filter(function(b) { return !isCourtClosed_(b.courtKey); });
 
   // Ordenar por hora, luego por cancha
   activeBookings.sort(function(a, b) {
@@ -4694,7 +4514,7 @@ function getBookingsForDate(dateStr) {
  * @param {string} dateFromStr - Primer día del rango, 'yyyy-MM-dd'
  * @param {string} dateToStr - Último día del rango (inclusive), 'yyyy-MM-dd'
  */
-function getBookingsForDateRange(dateFromStr, dateToStr) {
+function getBookingsForDateRange_(dateFromStr, dateToStr) {
   const days = {};
   const occupiedKeysByDay = {};
   for (let cursor = new Date(dateFromStr + 'T12:00:00Z'); ; cursor = new Date(cursor.getTime() + 24 * 60 * 60 * 1000)) {
@@ -4704,16 +4524,16 @@ function getBookingsForDateRange(dateFromStr, dateToStr) {
     if (dateStr >= dateToStr) break;
   }
 
-  const databaseResult = getDatabaseBookingsForDateRange(dateFromStr, dateToStr);
+  const databaseResult = getDatabaseBookingsForDateRange_(dateFromStr, dateToStr);
   if (databaseResult.ok) {
     databaseResult.bookings.forEach(function(booking) {
-      const dateStr = text(booking.date);
+      const dateStr = text_(booking.date);
       if (!(dateStr in days)) return;
       const key = booking.courtId + '|' + booking.slot;
       days[dateStr].push({
         id: booking.id,
         courtKey: booking.courtId,
-        courtName: getCourtName(booking.courtId),
+        courtName: getCourtName_(booking.courtId),
         slot: booking.slot,
         nombre: booking.name || 'Jugador/a',
         email: booking.email || '',
@@ -4726,8 +4546,8 @@ function getBookingsForDateRange(dateFromStr, dateToStr) {
     });
   }
 
-  const startOfRange = new Date(dateFromStr + 'T00:00:00' + getChileOffsetStr(dateFromStr));
-  const endOfRange = new Date(dateToStr + 'T23:59:59' + getChileOffsetStr(dateToStr));
+  const startOfRange = new Date(dateFromStr + 'T00:00:00' + getChileOffsetStr_(dateFromStr));
+  const endOfRange = new Date(dateToStr + 'T23:59:59' + getChileOffsetStr_(dateToStr));
   const mainCalId = CONFIG.MAIN_CALENDAR_ID || CONFIG.CALENDARS['cec1'];
   try {
     const calendar = CalendarApp.getCalendarById(mainCalId);
@@ -4742,7 +4562,7 @@ function getBookingsForDateRange(dateFromStr, dateToStr) {
         const dateStr = Utilities.formatDate(start, 'America/Santiago', 'yyyy-MM-dd');
         if (!(dateStr in days)) return;
 
-        const courtKey = detectCourtFromEvent(ev);
+        const courtKey = detectCourtFromEvent_(ev);
         const desc = ev.getDescription() || '';
         const emailMatch = desc.match(/correo:\s*([^\n\r]+)/i);
         const rutMatch = desc.match(/rut:\s*([^\n\r]+)/i);
@@ -4761,7 +4581,7 @@ function getBookingsForDateRange(dateFromStr, dateToStr) {
 
         days[dateStr].push({
           courtKey: courtKey,
-          courtName: getCourtName(courtKey),
+          courtName: getCourtName_(courtKey),
           slot: slot,
           nombre: nombre,
           email: email,
@@ -4779,7 +4599,7 @@ function getBookingsForDateRange(dateFromStr, dateToStr) {
 
   Object.keys(days).forEach(function(dateStr) {
     days[dateStr] = days[dateStr]
-      .filter(function(b) { return !isCourtClosed(b.courtKey); })
+      .filter(function(b) { return !isCourtClosed_(b.courtKey); })
       .sort(function(a, b) {
         if (a.slot !== b.slot) return a.slot < b.slot ? -1 : 1;
         return a.courtKey < b.courtKey ? -1 : 1;
@@ -4789,17 +4609,17 @@ function getBookingsForDateRange(dateFromStr, dateToStr) {
   return days;
 }
 
-function adminGetCourtBookingsForWeek(data) {
-  if (!isAdminRequest(data)) return { ok: false, msg: 'Acceso reservado al administrador.' };
+function adminGetCourtBookingsForWeek_(data) {
+  if (!isAdminRequest_(data)) return { ok: false, msg: 'Acceso reservado al administrador.' };
 
-  const startDate = text(data.startDate);
+  const startDate = text_(data.startDate);
   if (!/^\d{4}-\d{2}-\d{2}$/.test(startDate)) return { ok: false, msg: 'Fecha no válida (usa yyyy-MM-dd).' };
 
   const endDate = Utilities.formatDate(
     new Date(new Date(startDate + 'T12:00:00Z').getTime() + 6 * 24 * 60 * 60 * 1000),
     'America/Santiago', 'yyyy-MM-dd'
   );
-  const daysMap = getBookingsForDateRange(startDate, endDate);
+  const daysMap = getBookingsForDateRange_(startDate, endDate);
   const days = Object.keys(daysMap).sort().map(function(date) { return { date: date, bookings: daysMap[date] }; });
   return { ok: true, startDate: startDate, days: days };
 }
@@ -4809,7 +4629,7 @@ function adminGetCourtBookingsForWeek(data) {
  * @param {Array} bookings - Array de reservas
  * @returns {string} HTML de la tabla
  */
-function buildCourtDigestTable(bookings) {
+function buildCourtDigestTable_(bookings) {
   const rows = bookings.map(function(b, i) {
     const bg = i % 2 === 0 ? 'background:#f9f9f9;' : '';
     const rutLabel = b.rut ? ('<br><span style="color:#666;font-size:12px;">RUT: ' + b.rut + '</span>') : '';
@@ -4844,7 +4664,7 @@ function sendDailyCourtDigest() {
   const dateStr = Utilities.formatDate(today, 'America/Santiago', 'yyyy-MM-dd');
   const dateLabel = Utilities.formatDate(today, 'America/Santiago', "EEEE dd'/'MM'/'yyyy");
 
-  const bookings = getBookingsForDate(dateStr);
+  const bookings = getBookingsForDate_(dateStr);
 
   // ✅ Solo enviar si hay reservas
   if (bookings.length === 0) {
@@ -4852,7 +4672,7 @@ function sendDailyCourtDigest() {
     return;
   }
 
-  const table = buildCourtDigestTable(bookings);
+  const table = buildCourtDigestTable_(bookings);
   const RESERVAS_URL = 'https://uctenis.github.io/reservas-canchas/reservas.html';
 
   const htmlBody = [
@@ -4905,8 +4725,8 @@ function sendWeekendCourtDigest() {
   const satLabel = Utilities.formatDate(saturday, 'America/Santiago', 'dd/MM/yyyy');
   const sunLabel = Utilities.formatDate(sunday, 'America/Santiago', 'dd/MM/yyyy');
 
-  const satBookings = getBookingsForDate(satStr);
-  const sunBookings = getBookingsForDate(sunStr);
+  const satBookings = getBookingsForDate_(satStr);
+  const sunBookings = getBookingsForDate_(sunStr);
 
   // ✅ Solo enviar si hay reservas en al menos uno de los dos días
   if (satBookings.length === 0 && sunBookings.length === 0) {
@@ -4922,7 +4742,7 @@ function sendWeekendCourtDigest() {
              '<p style="color:#999;font-style:italic;margin:0 0 20px;">Sin reservas agendadas.</p>';
     }
     return '<h3 style="color:#2c3e50;border-bottom:1px solid #eee;padding-bottom:4px;margin-bottom:8px;">' + label + ' (' + dayBookings.length + ' reserva' + (dayBookings.length !== 1 ? 's' : '') + ')</h3>' +
-           buildCourtDigestTable(dayBookings);
+           buildCourtDigestTable_(dayBookings);
   }
 
   const totalReservas = satBookings.length + sunBookings.length;
@@ -4959,186 +4779,6 @@ function sendWeekendCourtDigest() {
 // 📊 ESTADÍSTICAS ADMIN
 // =======================================================
 
-/**
- * Devuelve estadísticas agregadas de reservas en un rango de fechas.
- * Requiere autenticación de admin (idToken).
- * Params: { dateFrom: 'yyyy-MM-dd', dateTo: 'yyyy-MM-dd', idToken }
- */
-function adminGetStats(data) {
-  if (!isAdminRequest(data)) return { ok: false, msg: 'Acceso reservado al administrador.' };
-
-  const dateFrom = text(data.dateFrom);
-  const dateTo   = text(data.dateTo);
-  if (!dateFrom || !dateTo) return { ok: false, msg: 'Se requieren dateFrom y dateTo (yyyy-MM-dd).' };
-  if (dateFrom > dateTo)    return { ok: false, msg: 'dateFrom debe ser anterior o igual a dateTo.' };
-
-  // Calcular días del rango
-  const dayMs = 24 * 60 * 60 * 1000;
-  const start = new Date(dateFrom + 'T00:00:00Z');
-  const end   = new Date(dateTo   + 'T00:00:00Z');
-  const totalDays = Math.round((end - start) / dayMs) + 1;
-  if (totalDays > 365) return { ok: false, msg: 'El rango no puede superar 365 días.' };
-
-  // Consultar Firestore usando runQuery con filtros de rango
-  const projectId = CONFIG.FIREBASE_PROJECT_ID;
-  const apiKey    = CONFIG.FIREBASE_API_KEY;
-  const idToken   = text(data.idToken);
-  const url = 'https://firestore.googleapis.com/v1/projects/' + projectId +
-              '/databases/(default)/documents:runQuery?key=' + apiKey;
-
-  const payload = {
-    structuredQuery: {
-      from: [{ collectionId: 'court_bookings' }],
-      where: {
-        compositeFilter: {
-          op: 'AND',
-          filters: [
-            { fieldFilter: { field: { fieldPath: 'date' }, op: 'GREATER_THAN_OR_EQUAL', value: { stringValue: dateFrom } } },
-            { fieldFilter: { field: { fieldPath: 'date' }, op: 'LESS_THAN_OR_EQUAL',    value: { stringValue: dateTo   } } }
-          ]
-        }
-      },
-      limit: 3000
-    }
-  };
-
-  let rows;
-  try {
-    const headers = { 'Content-Type': 'application/json' };
-    if (idToken) headers['Authorization'] = 'Bearer ' + idToken;
-    const resp = UrlFetchApp.fetch(url, {
-      method: 'post',
-      headers: headers,
-      payload: JSON.stringify(payload),
-      muteHttpExceptions: true
-    });
-    if (resp.getResponseCode() >= 400) {
-      return { ok: false, msg: 'Firestore error ' + resp.getResponseCode() + ': ' + resp.getContentText().substring(0, 200) };
-    }
-    rows = JSON.parse(resp.getContentText()) || [];
-  } catch (e) {
-    return { ok: false, msg: 'Error al consultar reservas: ' + e.message };
-  }
-
-  // Parsear y agregar
-  const byCourt    = {};
-  const byPlayer   = {};
-  const byWeekday  = { 0:0, 1:0, 2:0, 3:0, 4:0, 5:0, 6:0 };
-  const bySlot     = {};
-  const byDate     = {};
-  const byStatus   = { confirmed: 0, cancelled: 0, other: 0 };
-
-  const ACTIVE_STATUSES = ['confirmed', 'pending_calendar', 'calendar_retry'];
-
-  rows.forEach(function(row) {
-    const doc = row.document;
-    if (!doc || !doc.fields) return;
-    const f = doc.fields;
-    const get = function(key) {
-      const v = f[key];
-      if (!v) return '';
-      return v.stringValue !== undefined ? v.stringValue : (v.booleanValue !== undefined ? v.booleanValue : (v.integerValue || ''));
-    };
-    const status   = get('status');
-    const courtId  = get('courtId');
-    const date     = get('date');
-    const slot     = get('slot');
-    const name     = get('name') || get('nombre') || 'Desconocido';
-    const email    = (get('email') || get('emailLower') || '').toLowerCase();
-    const userType = get('userType') || 'socio';
-
-    // Contabilizar estado
-    if (status === 'cancelled')            byStatus.cancelled++;
-    else if (ACTIVE_STATUSES.includes(status)) byStatus.confirmed++;
-    else                                   byStatus.other++;
-
-    if (!ACTIVE_STATUSES.includes(status)) return; // solo activas para métricas
-
-    // Por cancha
-    if (courtId) {
-      byCourt[courtId] = byCourt[courtId] || { courtId: courtId, courtName: getCourtName(courtId), total: 0 };
-      byCourt[courtId].total++;
-    }
-
-    // Por jugador
-    const playerKey = email || name.toLowerCase();
-    if (playerKey) {
-      if (!byPlayer[playerKey]) byPlayer[playerKey] = { name: name, email: email, userType: userType, total: 0, lastDate: '', favCourt: {}, slots: [] };
-      byPlayer[playerKey].total++;
-      if (!byPlayer[playerKey].lastDate || date > byPlayer[playerKey].lastDate) byPlayer[playerKey].lastDate = date;
-      byPlayer[playerKey].favCourt[courtId] = (byPlayer[playerKey].favCourt[courtId] || 0) + 1;
-      byPlayer[playerKey].slots.push(slot);
-    }
-
-    // Por día de semana
-    if (date) {
-      try {
-        const d = new Date(date + 'T12:00:00Z');
-        byWeekday[d.getUTCDay()]++;
-      } catch(e) {}
-    }
-
-    // Por hora
-    if (slot) {
-      bySlot[slot] = (bySlot[slot] || 0) + 1;
-    }
-
-    // Por fecha (para calendario)
-    if (date) {
-      byDate[date] = (byDate[date] || 0) + 1;
-    }
-  });
-
-  // Construir top jugadores
-  const topPlayers = Object.values(byPlayer)
-    .map(function(p) {
-      const favCourtEntries = Object.entries(p.favCourt).sort(function(a,b){ return b[1]-a[1]; });
-      return {
-        name: p.name,
-        email: p.email,
-        userType: p.userType,
-        total: p.total,
-        lastDate: p.lastDate,
-        favCourt: favCourtEntries.length ? getCourtName(favCourtEntries[0][0]) : 'N/A'
-      };
-    })
-    .sort(function(a,b){ return b.total - a.total; })
-    .slice(0, 50);
-
-  // Cancha más solicitada
-  const courtList = Object.values(byCourt).sort(function(a,b){ return b.total - a.total; });
-
-  // Total reservas activas
-  const totalActive = byStatus.confirmed;
-
-  // Día de semana más ocupado
-  const weekdayNames = ['Domingo','Lunes','Martes','Miércoles','Jueves','Viernes','Sábado'];
-  const busyWeekday = Object.entries(byWeekday).sort(function(a,b){ return b[1]-a[1]; })[0];
-
-  // Franja horaria más solicitada
-  const busySlot = Object.entries(bySlot).sort(function(a,b){ return b[1]-a[1]; })[0];
-
-  return {
-    ok: true,
-    dateFrom: dateFrom,
-    dateTo: dateTo,
-    totalDays: totalDays,
-    totals: {
-      confirmed: byStatus.confirmed,
-      cancelled: byStatus.cancelled,
-      avgPerDay: totalActive > 0 ? Math.round((totalActive / totalDays) * 10) / 10 : 0,
-      cancellationRate: byStatus.cancelled > 0 ? Math.round((byStatus.cancelled / (byStatus.confirmed + byStatus.cancelled)) * 1000) / 10 : 0
-    },
-    byCourt: courtList,
-    topPlayers: topPlayers,
-    byWeekday: weekdayNames.map(function(name, i) { return { name: name, total: byWeekday[i] || 0 }; }),
-    bySlot: Object.entries(bySlot).map(function(e){ return { slot: e[0], total: e[1] }; }).sort(function(a,b){ return b.total-a.total; }),
-    byDate: byDate,
-    busyWeekday: busyWeekday ? weekdayNames[parseInt(busyWeekday[0])] : 'N/A',
-    busySlot: busySlot ? busySlot[0] : 'N/A'
-  };
-}
-
 // =======================================================
 // 👤 FUNCIONARIOS UCT
 // =======================================================
@@ -5155,10 +4795,10 @@ function adminGetStats(data) {
  * de una reserva legacy sin migrar para una fecha futura es prácticamente
  * inexistente meses después de la migración.
  */
-function getUserBookingsForDate(email, dateStr, idToken) {
+function getUserBookingsForDate_(email, dateStr, idToken) {
   if (!email || !dateStr) return { ok: true, bookings: [] };
-  const normalizedEmail = text(email).toLowerCase();
-  const databaseResult = getDatabaseBookingsForDate(dateStr, idToken);
+  const normalizedEmail = text_(email).toLowerCase();
+  const databaseResult = getDatabaseBookingsForDate_(dateStr, idToken);
   // Antes esto devolvía [] si Firestore fallaba, y createBooking lo leía
   // como "0 reservas hoy" — un hiccup transitorio de Firestore dejaba
   // pasar una segunda reserva del mismo día sin que nadie lo notara. Ahora
@@ -5167,7 +4807,7 @@ function getUserBookingsForDate(email, dateStr, idToken) {
   return {
     ok: true,
     bookings: databaseResult.bookings
-      .filter(function(booking) { return text(booking.email).toLowerCase() === normalizedEmail; })
+      .filter(function(booking) { return text_(booking.email).toLowerCase() === normalizedEmail; })
       .map(function(booking) { return { courtId: booking.courtId, bookingId: booking.id, eventId: booking.calendarEventId || '' }; })
   };
 }
@@ -5176,17 +4816,17 @@ function getUserBookingsForDate(email, dateStr, idToken) {
  * Admin: crea un nuevo funcionario UCT en Firebase y le envía email de bienvenida.
  * Requiere: { adminEmail, adminPin, nombre, email, genero?, unidad?, telefono? }
  */
-function adminCreateStaff(data) {
-  if (!checkAdminAccess(data)) return { ok: false, msg: 'Acceso restringido al administrador.' };
-  const requesterEmail = verifyGoogleIdToken(data && data.idToken);
+function adminCreateStaff_(data) {
+  if (!checkAdminAccess_(data)) return { ok: false, msg: 'Acceso restringido al administrador.' };
+  const requesterEmail = verifyGoogleIdToken_(data && data.idToken);
   const canManageAdminRoles = (CONFIG.ADMINS.emails || []).map(function(value) {
-    return text(value).toLowerCase();
+    return text_(value).toLowerCase();
   }).indexOf(requesterEmail) >= 0;
-  let nombre  = text(data.nombre);
-  const email   = text(data.email).toLowerCase().trim();
-  const genero  = text(data.genero) || '';
-  const unidad  = text(data.unidad) || '';
-  const telefono = text(data.telefono) || '';
+  let nombre  = text_(data.nombre);
+  const email   = text_(data.email).toLowerCase().trim();
+  const genero  = text_(data.genero) || '';
+  const unidad  = text_(data.unidad) || '';
+  const telefono = text_(data.telefono) || '';
   const isAdmin = canManageAdminRoles && (data.isAdmin === true || data.isAdmin === 'true');
   if (!email)  return { ok: false, msg: 'El correo del funcionario es obligatorio.' };
   if (!email.endsWith('@uct.cl')) return { ok: false, msg: 'El correo debe ser institucional (@uct.cl).' };
@@ -5198,10 +4838,10 @@ function adminCreateStaff(data) {
   }
 
   // Verificar que no exista ya en Firebase (via REST para Apps Script)
-  const fbResult = firebaseCreateStaff({
+  const fbResult = firebaseCreateStaff_({
     nombre, email, emailLower: email, genero, unidad, telefono,
     activo: true, isAdmin: isAdmin, userType: 'funcionario',
-    creadoPor: text(data.adminEmail),
+    creadoPor: text_(data.adminEmail),
     createdAt: new Date().toISOString(),
     updatedAt: new Date().toISOString()
   });
@@ -5246,58 +4886,22 @@ function adminCreateStaff(data) {
 }
 
 /**
- * Admin: lista todos los funcionarios en Firestore.
- */
-function adminListStaff(data) {
-  if (!checkAdminAccess(data)) return { ok: false, msg: 'Acceso restringido al administrador.' };
-  const fbResult = firebaseListStaff();
-  return fbResult;
-}
-
-/**
- * Admin: actualiza datos de un funcionario.
- * Puede activar/desactivar y cambiar nombre, unidad, teléfono, genero.
- */
-function adminUpdateStaff(data) {
-  if (!checkAdminAccess(data)) return { ok: false, msg: 'Acceso restringido al administrador.' };
-  const requesterEmail = verifyGoogleIdToken(data && data.idToken);
-  const canManageAdminRoles = (CONFIG.ADMINS.emails || []).map(function(value) {
-    return text(value).toLowerCase();
-  }).indexOf(requesterEmail) >= 0;
-  const staffId = text(data.staffId);
-  if (!staffId) return { ok: false, msg: 'ID del funcionario requerido.' };
-  const patch = {};
-  if (data.nombre   !== undefined) patch.nombre   = text(data.nombre);
-  if (data.unidad   !== undefined) patch.unidad   = text(data.unidad);
-  if (data.telefono !== undefined) patch.telefono = text(data.telefono);
-  if (data.genero   !== undefined) patch.genero   = text(data.genero);
-  if (data.activo   !== undefined) patch.activo   = Boolean(data.activo);
-  if (canManageAdminRoles && data.isAdmin !== undefined) {
-    patch.isAdmin = data.isAdmin === true || data.isAdmin === 'true';
-  }
-  patch.updatedAt = new Date().toISOString();
-  patch.updatedBy = text(data.adminEmail);
-  const fbResult = firebasePatchStaff(staffId, patch);
-  return fbResult;
-}
-
-/**
  * Admin: migra un usuario entre tipos (socio ↔ funcionario).
  * Requiere: { adminEmail, adminPin, email, fromType, toType }
  * ADVERTENCIA: fromType='socio' → toType='funcionario' es destructivo (se pierde posición ranking).
  */
-function adminMigrateUser(data) {
-  if (!checkAdminAccess(data)) return { ok: false, msg: 'Acceso restringido al administrador.' };
-  const email    = text(data.email).toLowerCase().trim();
-  const fromType = text(data.fromType);
-  const toType   = text(data.toType);
+function adminMigrateUser_(data) {
+  if (!checkAdminAccess_(data)) return { ok: false, msg: 'Acceso restringido al administrador.' };
+  const email    = text_(data.email).toLowerCase().trim();
+  const fromType = text_(data.fromType);
+  const toType   = text_(data.toType);
   if (!email)    return { ok: false, msg: 'Correo del usuario requerido.' };
   if (!fromType || !toType) return { ok: false, msg: 'fromType y toType son requeridos.' };
   if (fromType === toType)  return { ok: false, msg: 'El usuario ya es de ese tipo.' };
 
   // La migración real en Firestore la ejecuta el cliente (db.migrateUserType).
   // Este endpoint sólo valida el acceso de admin y envía notificación por email.
-  const nombreUsuario = text(data.nombre) || email;
+  const nombreUsuario = text_(data.nombre) || email;
   const esAscenso = (fromType === 'funcionario' && toType === 'socio');
   const tipoDestino = esAscenso ? 'Socio UCTenis' : 'Funcionario UCT';
   const mensajeEmail = esAscenso
@@ -5316,21 +4920,9 @@ function adminMigrateUser(data) {
   return { ok: true, msg: nombreUsuario + ' migrado a ' + tipoDestino + '. Email de notificación enviado.', adminValidated: true };
 }
 
-/**
- * Funcionario: actualiza sus propios datos opcionales (teléfono, unidad, foto).
- * Requiere: { email, userType:'funcionario', ... campos editables }
- */
-function updateOwnStaffProfile(data) {
-  const email = text(data.email).toLowerCase().trim();
-  if (!email) return { ok: false, msg: 'Correo requerido.' };
-  // La operación real ocurre en Firestore desde el cliente (DB.saveStaffCloud).
-  // Este endpoint sólo sirve como punto de registro y puede extenderse.
-  return { ok: true, msg: 'Perfil actualizado.' };
-}
-
 // ── Helpers Firebase REST para Apps Script (sin SDK) ──────────────────────
 
-function firebaseCreateStaff(staffData) {
+function firebaseCreateStaff_(staffData) {
   try {
     const projectId = CONFIG.FIREBASE_PROJECT_ID;
     const apiKey    = CONFIG.FIREBASE_API_KEY;
@@ -5359,58 +4951,11 @@ function firebaseCreateStaff(staffData) {
   }
 }
 
-function firebaseListStaff() {
-  try {
-    const projectId = CONFIG.FIREBASE_PROJECT_ID;
-    const apiKey    = CONFIG.FIREBASE_API_KEY;
-    const url = 'https://firestore.googleapis.com/v1/projects/' + projectId +
-                '/databases/(default)/documents/uct_staff?pageSize=200&key=' + apiKey;
-    const response = UrlFetchApp.fetch(url, { muteHttpExceptions: true });
-    if (response.getResponseCode() >= 400) return { ok: false, msg: 'Firebase error.' };
-    const raw = JSON.parse(response.getContentText());
-    const staff = (raw.documents || []).map(doc => {
-      const fields = doc.fields || {};
-      const out = { id: (doc.name || '').split('/').pop() };
-      Object.entries(fields).forEach(([k, v]) => {
-        out[k] = v.stringValue ?? v.booleanValue ?? v.integerValue ?? v.doubleValue ?? null;
-      });
-      return out;
-    });
-    return { ok: true, staff };
-  } catch(e) {
-    return { ok: false, msg: 'Error al leer funcionarios: ' + e.message };
-  }
-}
-
-function firebasePatchStaff(docId, patch) {
-  try {
-    const projectId = CONFIG.FIREBASE_PROJECT_ID;
-    const apiKey    = CONFIG.FIREBASE_API_KEY;
-    const fields = {};
-    Object.entries(patch).forEach(([k, v]) => {
-      if (v === undefined) return;
-      if (typeof v === 'boolean') fields[k] = { booleanValue: v };
-      else fields[k] = { stringValue: String(v) };
-    });
-    const updateMask = Object.keys(patch).map(k => 'updateMask.fieldPaths=' + k).join('&');
-    const url = 'https://firestore.googleapis.com/v1/projects/' + projectId +
-                '/databases/(default)/documents/uct_staff/' + docId + '?' + updateMask + '&key=' + apiKey;
-    const response = UrlFetchApp.fetch(url, {
-      method: 'PATCH', contentType: 'application/json',
-      payload: JSON.stringify({ fields }), muteHttpExceptions: true
-    });
-    if (response.getResponseCode() >= 400) return { ok: false, msg: 'Firebase patch error.' };
-    return { ok: true, msg: 'Funcionario actualizado.' };
-  } catch(e) {
-    return { ok: false, msg: 'Error al actualizar: ' + e.message };
-  }
-}
-
 /** Verifica que la petición venga de un admin válido */
-function checkAdminAccess(data) {
+function checkAdminAccess_(data) {
   // Reutiliza la misma verificación de idToken que isAdminRequest: el correo
   // debe venir confirmado por Google, no simplemente declarado por el cliente.
-  return isAdminRequest(data);
+  return isAdminRequest_(data);
 }
 
 // =======================================================
@@ -5423,7 +4968,7 @@ const TOURNAMENT_COLLECTION = 'tournament_championships';
 const TOURNAMENT_SIZES = [8, 16, 32];
 const TOURNAMENT_STATUSES = ['draft', 'registration', 'draw', 'in_progress', 'finished', 'archived'];
 
-function tournamentFirestoreUrl(id) {
+function tournamentFirestoreUrl_(id) {
   return 'https://firestore.googleapis.com/v1/projects/'
     + encodeURIComponent(CONFIG.FIREBASE_PROJECT_ID)
     + '/databases/(default)/documents/' + TOURNAMENT_COLLECTION
@@ -5431,63 +4976,63 @@ function tournamentFirestoreUrl(id) {
     + '?key=' + encodeURIComponent(CONFIG.FIREBASE_API_KEY);
 }
 
-function tournamentFromDocument(doc) {
+function tournamentFromDocument_(doc) {
   if (!doc || !doc.fields) return null;
-  const item = firestoreValueToJs({ mapValue: { fields: doc.fields } }) || {};
-  item.id = text(item.id) || text(doc.name).split('/').pop();
+  const item = firestoreValueToJs_({ mapValue: { fields: doc.fields } }) || {};
+  item.id = text_(item.id) || text_(doc.name).split('/').pop();
   item.participants = Array.isArray(item.participants) ? item.participants : [];
   item.matches = Array.isArray(item.matches) ? item.matches : [];
   item.news = Array.isArray(item.news) ? item.news : [];
   return item;
 }
 
-function readTournament(id, idToken) {
+function readTournament_(id, idToken) {
   try {
-    const response = UrlFetchApp.fetch(tournamentFirestoreUrl(id), bookingFetchOptions('get', undefined, idToken));
+    const response = UrlFetchApp.fetch(tournamentFirestoreUrl_(id), bookingFetchOptions_('get', undefined, idToken));
     const code = response.getResponseCode();
     if (code === 404) return { ok: true, tournament: null };
     if (code !== 200) return { ok: false, msg: 'Firestore GET ' + code };
-    return { ok: true, tournament: tournamentFromDocument(JSON.parse(response.getContentText())) };
+    return { ok: true, tournament: tournamentFromDocument_(JSON.parse(response.getContentText())) };
   } catch (error) {
     return { ok: false, msg: 'No se pudo leer el campeonato: ' + error.message };
   }
 }
 
-function listTournamentDocuments(idToken) {
+function listTournamentDocuments_(idToken) {
   try {
     const url = 'https://firestore.googleapis.com/v1/projects/'
       + encodeURIComponent(CONFIG.FIREBASE_PROJECT_ID)
       + '/databases/(default)/documents:runQuery?key=' + encodeURIComponent(CONFIG.FIREBASE_API_KEY);
     const payload = { structuredQuery: { from: [{ collectionId: TOURNAMENT_COLLECTION }] } };
-    const response = UrlFetchApp.fetch(url, bookingFetchOptions('post', payload, idToken));
+    const response = UrlFetchApp.fetch(url, bookingFetchOptions_('post', payload, idToken));
     if (response.getResponseCode() !== 200) return { ok: false, tournaments: [], msg: 'No se pudieron consultar los campeonatos.' };
     const rows = JSON.parse(response.getContentText()) || [];
-    return { ok: true, tournaments: rows.map(function(row) { return tournamentFromDocument(row.document); }).filter(Boolean) };
+    return { ok: true, tournaments: rows.map(function(row) { return tournamentFromDocument_(row.document); }).filter(Boolean) };
   } catch (error) {
     return { ok: false, tournaments: [], msg: error.message };
   }
 }
 
-function writeTournament(tournament, idToken) {
+function writeTournament_(tournament, idToken) {
   const response = UrlFetchApp.fetch(
-    tournamentFirestoreUrl(tournament.id),
-    bookingFetchOptions('patch', { fields: jsToFirestoreValue(tournament).mapValue.fields }, idToken)
+    tournamentFirestoreUrl_(tournament.id),
+    bookingFetchOptions_('patch', { fields: jsToFirestoreValue_(tournament).mapValue.fields }, idToken)
   );
   const code = response.getResponseCode();
   if (code < 200 || code >= 300) {
     return { ok: false, msg: 'No se pudo guardar el campeonato (' + code + '): ' + response.getContentText().substring(0, 180) };
   }
-  return { ok: true, tournament: tournamentFromDocument(JSON.parse(response.getContentText())) };
+  return { ok: true, tournament: tournamentFromDocument_(JSON.parse(response.getContentText())) };
 }
 
-function publicTournament(tournament) {
+function publicTournament_(tournament) {
   if (!tournament) return null;
   const output = JSON.parse(JSON.stringify(tournament));
   output.participants = output.participants.map(function(player) {
     return {
-      id: text(player.id), name: text(player.name), seed: Number(player.seed) || '',
-      clubMember: player.clubMember === true, clubPlayerId: text(player.clubPlayerId),
-      category: text(player.category), city: text(player.city), status: text(player.status) || 'active'
+      id: text_(player.id), name: text_(player.name), seed: Number(player.seed) || '',
+      clubMember: player.clubMember === true, clubPlayerId: text_(player.clubPlayerId),
+      category: text_(player.category), city: text_(player.city), status: text_(player.status) || 'active'
     };
   });
   (output.matches || []).forEach(function(match) {
@@ -5502,46 +5047,46 @@ function publicTournament(tournament) {
   return output;
 }
 
-function getTournaments(data) {
-  const result = listTournamentDocuments(data && data.idToken);
+function getTournaments_(data) {
+  const result = listTournamentDocuments_(data && data.idToken);
   if (!result.ok) return result;
-  const admin = isAdminRequest(data || {});
+  const admin = isAdminRequest_(data || {});
   const list = result.tournaments
     .filter(function(item) { return admin || item.published === true; })
     .sort(function(a, b) {
       if (a.featured !== b.featured) return a.featured ? -1 : 1;
-      return text(b.startDate || b.updatedAt).localeCompare(text(a.startDate || a.updatedAt));
+      return text_(b.startDate || b.updatedAt).localeCompare(text_(a.startDate || a.updatedAt));
     })
-    .map(function(item) { return admin ? item : publicTournament(item); });
+    .map(function(item) { return admin ? item : publicTournament_(item); });
   return { ok: true, tournaments: list };
 }
 
-function getTournament(data) {
-  const result = readTournament(text(data && data.id), data && data.idToken);
+function getTournament_(data) {
+  const result = readTournament_(text_(data && data.id), data && data.idToken);
   if (!result.ok || !result.tournament) return result.ok ? { ok: false, msg: 'Campeonato no encontrado.' } : result;
-  if (result.tournament.published !== true && !isAdminRequest(data || {})) {
+  if (result.tournament.published !== true && !isAdminRequest_(data || {})) {
     return { ok: false, msg: 'Campeonato no publicado.' };
   }
-  return { ok: true, tournament: isAdminRequest(data || {}) ? result.tournament : publicTournament(result.tournament) };
+  return { ok: true, tournament: isAdminRequest_(data || {}) ? result.tournament : publicTournament_(result.tournament) };
 }
 
-function tournamentSlug(value) {
-  return norm(value).replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').substring(0, 54);
+function tournamentSlug_(value) {
+  return norm_(value).replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').substring(0, 54);
 }
 
-function normalizeTournamentParticipant(player, index) {
-  const name = text(player && (player.name || player.nombre));
+function normalizeTournamentParticipant_(player, index) {
+  const name = text_(player && (player.name || player.nombre));
   return {
-    id: text(player && player.id) || ('p_' + Utilities.getUuid().substring(0, 8)),
+    id: text_(player && player.id) || ('p_' + Utilities.getUuid().substring(0, 8)),
     name: name,
-    email: text(player && player.email).toLowerCase(),
-    phone: text(player && (player.phone || player.telefono)),
+    email: text_(player && player.email).toLowerCase(),
+    phone: text_(player && (player.phone || player.telefono)),
     clubMember: Boolean(player && (player.clubMember === true || player.clubMember === 'true')),
-    clubPlayerId: text(player && player.clubPlayerId),
-    category: text(player && (player.category || player.categoria)),
-    city: text(player && player.city),
+    clubPlayerId: text_(player && player.clubPlayerId),
+    category: text_(player && (player.category || player.categoria)),
+    city: text_(player && player.city),
     seed: Number(player && player.seed) || index + 1,
-    status: text(player && player.status) || 'active'
+    status: text_(player && player.status) || 'active'
   };
 }
 
@@ -5550,10 +5095,10 @@ function normalizeTournamentParticipant(player, index) {
  * Desde que existe un cuadro, el estado se deriva del avance real y no se
  * puede forzar enviando otro valor desde el navegador.
  */
-function resolveTournamentStatus(payloadStatus, existing) {
+function resolveTournamentStatus_(payloadStatus, existing) {
   const tournament = existing || {};
   const matches = Array.isArray(tournament.matches) ? tournament.matches : [];
-  if (text(tournament.status) === 'archived') return 'archived';
+  if (text_(tournament.status) === 'archived') return 'archived';
   if (tournament.champion || matches.some(function(match) {
     return match.roundName === 'Final' && match.status === 'completed';
   })) return 'finished';
@@ -5561,44 +5106,44 @@ function resolveTournamentStatus(payloadStatus, existing) {
     return match.status === 'scheduled' || match.status === 'completed';
   })) return 'in_progress';
   if (matches.length) return 'draw';
-  return text(payloadStatus) === 'registration' ? 'registration' : 'draft';
+  return text_(payloadStatus) === 'registration' ? 'registration' : 'draft';
 }
 
-function adminSaveTournament(data) {
-  if (!isAdminRequest(data)) return { ok: false, msg: 'Acceso reservado al administrador.' };
+function adminSaveTournament_(data) {
+  if (!isAdminRequest_(data)) return { ok: false, msg: 'Acceso reservado al administrador.' };
   const payload = data.tournament || {};
   const requestedSize = Number(payload.size) || 8;
   if (TOURNAMENT_SIZES.indexOf(requestedSize) < 0) return { ok: false, msg: 'El cuadro debe ser de 8, 16 o 32 jugadores.' };
-  if (!text(payload.name)) return { ok: false, msg: 'El nombre del campeonato es obligatorio.' };
-  const existingResult = payload.id ? readTournament(text(payload.id), data.idToken) : { ok: true, tournament: null };
+  if (!text_(payload.name)) return { ok: false, msg: 'El nombre del campeonato es obligatorio.' };
+  const existingResult = payload.id ? readTournament_(text_(payload.id), data.idToken) : { ok: true, tournament: null };
   if (!existingResult.ok) return existingResult;
   const existing = existingResult.tournament || {};
   const now = new Date().toISOString();
   const participants = Array.isArray(payload.participants)
-    ? payload.participants.map(normalizeTournamentParticipant).filter(function(p) { return p.name; })
+    ? payload.participants.map(normalizeTournamentParticipant_).filter(function(p) { return p.name; })
     : (existing.participants || []);
   if (participants.length > requestedSize) return { ok: false, msg: 'Hay mas inscritos que cupos disponibles.' };
-  const id = text(payload.id) || (tournamentSlug(payload.name) + '-' + new Date().getTime().toString(36));
-  const status = resolveTournamentStatus(payload.status, existing);
+  const id = text_(payload.id) || (tournamentSlug_(payload.name) + '-' + new Date().getTime().toString(36));
+  const status = resolveTournamentStatus_(payload.status, existing);
   const tournament = {
     id: id,
-    name: text(payload.name),
-    edition: text(payload.edition),
-    tagline: text(payload.tagline),
-    description: text(payload.description),
-    venue: text(payload.venue),
-    surface: text(payload.surface) || 'Mixta',
-    category: text(payload.category) || 'Todo competidor',
-    gender: text(payload.gender) || 'Abierto',
-    startDate: text(payload.startDate),
-    endDate: text(payload.endDate),
-    registrationDeadline: text(payload.registrationDeadline),
-    registrationInfo: text(payload.registrationInfo),
-    rules: text(payload.rules),
-    prize: text(payload.prize),
-    organizer: text(payload.organizer) || 'UCTenis Club',
-    contact: text(payload.contact),
-    accent: text(payload.accent) || '#d8ff3e',
+    name: text_(payload.name),
+    edition: text_(payload.edition),
+    tagline: text_(payload.tagline),
+    description: text_(payload.description),
+    venue: text_(payload.venue),
+    surface: text_(payload.surface) || 'Mixta',
+    category: text_(payload.category) || 'Todo competidor',
+    gender: text_(payload.gender) || 'Abierto',
+    startDate: text_(payload.startDate),
+    endDate: text_(payload.endDate),
+    registrationDeadline: text_(payload.registrationDeadline),
+    registrationInfo: text_(payload.registrationInfo),
+    rules: text_(payload.rules),
+    prize: text_(payload.prize),
+    organizer: text_(payload.organizer) || 'UCTenis Club',
+    contact: text_(payload.contact),
+    accent: text_(payload.accent) || '#d8ff3e',
     size: requestedSize,
     status: status,
     published: payload.published === true || payload.published === 'true',
@@ -5609,12 +5154,12 @@ function adminSaveTournament(data) {
     champion: existing.champion || null,
     createdAt: existing.createdAt || now,
     updatedAt: now,
-    updatedBy: verifyGoogleIdToken(data.idToken) || ''
+    updatedBy: verifyGoogleIdToken_(data.idToken) || ''
   };
-  return writeTournament(tournament, data.idToken);
+  return writeTournament_(tournament, data.idToken);
 }
 
-function seededPositions(size) {
+function seededPositions_(size) {
   let order = [1, 2];
   while (order.length < size) {
     const max = order.length * 2 + 1;
@@ -5625,19 +5170,19 @@ function seededPositions(size) {
   return order;
 }
 
-function tournamentPlayerSnapshot(player) {
+function tournamentPlayerSnapshot_(player) {
   if (!player) return null;
   return { id: player.id, name: player.name, email: player.email || '', phone: player.phone || '', seed: player.seed || '' };
 }
 
-function buildTournamentBracket(tournament) {
+function buildTournamentBracket_(tournament) {
   const size = Number(tournament.size);
   const players = (tournament.participants || []).filter(function(p) { return p.status !== 'withdrawn'; }).slice();
   players.sort(function(a, b) { return (Number(a.seed) || 999) - (Number(b.seed) || 999) || a.name.localeCompare(b.name); });
   if (players.length < 2) return { ok: false, msg: 'Se necesitan al menos 2 inscritos para generar el cuadro.' };
   const bySeed = {};
   players.forEach(function(player, index) { bySeed[index + 1] = player; });
-  const slots = seededPositions(size).map(function(seed) { return tournamentPlayerSnapshot(bySeed[seed]); });
+  const slots = seededPositions_(size).map(function(seed) { return tournamentPlayerSnapshot_(bySeed[seed]); });
   const rounds = Math.log(size) / Math.log(2);
   const matches = [];
   for (let round = 1; round <= rounds; round++) {
@@ -5658,19 +5203,19 @@ function buildTournamentBracket(tournament) {
       });
     }
   }
-  autoAdvanceTournamentByes(matches);
+  autoAdvanceTournamentByes_(matches);
   return { ok: true, matches: matches };
 }
 
-function setTournamentNextPlayer(matches, match, winner) {
+function setTournamentNextPlayer_(matches, match, winner) {
   if (!match.nextMatchId || !winner) return;
   const next = matches.find(function(item) { return item.id === match.nextMatchId; });
   if (!next) return;
   const side = match.position % 2 === 1 ? 'player1' : 'player2';
-  next[side] = tournamentPlayerSnapshot(winner);
+  next[side] = tournamentPlayerSnapshot_(winner);
 }
 
-function autoAdvanceTournamentByes(matches) {
+function autoAdvanceTournamentByes_(matches) {
   let changed = true;
   while (changed) {
     changed = false;
@@ -5688,47 +5233,47 @@ function autoAdvanceTournamentByes(matches) {
         return;
       }
       if (!only) return;
-      match.winner = tournamentPlayerSnapshot(only);
+      match.winner = tournamentPlayerSnapshot_(only);
       match.status = 'bye';
       match.scoreLabel = 'BYE';
-      setTournamentNextPlayer(matches, match, only);
+      setTournamentNextPlayer_(matches, match, only);
       changed = true;
     });
   }
 }
 
-function adminGenerateTournamentBracket(data) {
-  if (!isAdminRequest(data)) return { ok: false, msg: 'Acceso reservado al administrador.' };
+function adminGenerateTournamentBracket_(data) {
+  if (!isAdminRequest_(data)) return { ok: false, msg: 'Acceso reservado al administrador.' };
   const lock = LockService.getScriptLock();
   lock.waitLock(15000);
   try {
-    const stored = readTournament(text(data.id), data.idToken);
+    const stored = readTournament_(text_(data.id), data.idToken);
     if (!stored.ok || !stored.tournament) return stored.ok ? { ok: false, msg: 'Campeonato no encontrado.' } : stored;
     if (stored.tournament.matches.length && data.confirmReplace !== true) {
       return { ok: false, needsConfirmation: true, msg: 'El cuadro ya existe. Regenerarlo elimina resultados y horarios actuales.' };
     }
-    const bracket = buildTournamentBracket(stored.tournament);
+    const bracket = buildTournamentBracket_(stored.tournament);
     if (!bracket.ok) return bracket;
     stored.tournament.matches = bracket.matches;
     stored.tournament.status = 'draw';
     stored.tournament.champion = null;
     stored.tournament.updatedAt = new Date().toISOString();
-    return writeTournament(stored.tournament, data.idToken);
+    return writeTournament_(stored.tournament, data.idToken);
   } finally {
     lock.releaseLock();
   }
 }
 
-function parseTournamentSets(raw) {
+function parseTournamentSets_(raw) {
   const sets = Array.isArray(raw) ? raw : [];
   return sets.map(function(set) {
-    return { a: Number(set.a), b: Number(set.b), tiebreakA: text(set.tiebreakA), tiebreakB: text(set.tiebreakB) };
+    return { a: Number(set.a), b: Number(set.b), tiebreakA: text_(set.tiebreakA), tiebreakB: text_(set.tiebreakB) };
   }).filter(function(set) { return Number.isFinite(set.a) && Number.isFinite(set.b); });
 }
 
-function validateTournamentScore(sets, walkoverWinnerId, player1, player2) {
+function validateTournamentScore_(sets, walkoverWinnerId, player1, player2) {
   if (walkoverWinnerId) {
-    if (walkoverWinnerId !== text(player1 && player1.id) && walkoverWinnerId !== text(player2 && player2.id)) {
+    if (walkoverWinnerId !== text_(player1 && player1.id) && walkoverWinnerId !== text_(player2 && player2.id)) {
       return { ok: false, msg: 'El ganador por W.O. no pertenece al partido.' };
     }
     return { ok: true, winnerId: walkoverWinnerId, label: 'W.O.' };
@@ -5752,9 +5297,9 @@ function validateTournamentScore(sets, walkoverWinnerId, player1, player2) {
   };
 }
 
-function releaseTournamentBooking(bookingId, idToken, reason) {
+function releaseTournamentBooking_(bookingId, idToken, reason) {
   if (!bookingId) return { ok: true, skipped: true };
-  const stored = getBookingDocument(bookingId, idToken);
+  const stored = getBookingDocument_(bookingId, idToken);
   if (!stored.ok) {
     return { ok: false, msg: stored.msg || 'No se pudo leer la reserva ' + bookingId + '.' };
   }
@@ -5767,7 +5312,7 @@ function releaseTournamentBooking(bookingId, idToken, reason) {
   booking.cancelledBy = reason || 'tournament_reschedule';
   booking.calendarCleanupPending = Boolean(booking.calendarEventId);
   booking.updatedAt = booking.cancelledAt;
-  const cancelled = saveBookingDocument(booking, idToken);
+  const cancelled = saveBookingDocument_(booking, idToken);
   if (!cancelled.ok) {
     return { ok: false, msg: cancelled.msg || 'No se pudo liberar la reserva ' + bookingId + '.' };
   }
@@ -5777,16 +5322,16 @@ function releaseTournamentBooking(bookingId, idToken, reason) {
       const event = calendar && calendar.getEventById(booking.calendarEventId);
       if (event) event.deleteEvent();
       booking.calendarCleanupPending = false;
-      const cleaned = saveBookingDocument(booking, idToken);
+      const cleaned = saveBookingDocument_(booking, idToken);
       if (!cleaned.ok) console.warn('No se pudo confirmar la limpieza de ' + bookingId + ': ' + cleaned.msg);
     } catch (error) { console.warn('Limpieza de partido reprogramado:', error.message); }
   }
   return { ok: true, bookingId: bookingId };
 }
 
-function adminScheduleTournamentMatch(data) {
-  if (!isAdminRequest(data)) return { ok: false, msg: 'Acceso reservado al administrador.' };
-  const dateStr = text(data.date), slot = text(data.slot), courtId = text(data.courtId);
+function adminScheduleTournamentMatch_(data) {
+  if (!isAdminRequest_(data)) return { ok: false, msg: 'Acceso reservado al administrador.' };
+  const dateStr = text_(data.date), slot = text_(data.slot), courtId = text_(data.courtId);
   const isElsewhere = courtId === 'otro';
   if (!/^\d{4}-\d{2}-\d{2}$/.test(dateStr) || !/^\d{1,2}:\d{2}$/.test(slot) || (!isElsewhere && !CONFIG.CALENDARS[courtId])) {
     return { ok: false, msg: 'Fecha, hora o cancha no valida.' };
@@ -5794,23 +5339,23 @@ function adminScheduleTournamentMatch(data) {
   const lock = LockService.getScriptLock();
   lock.waitLock(15000);
   try {
-    const stored = readTournament(text(data.id), data.idToken);
+    const stored = readTournament_(text_(data.id), data.idToken);
     if (!stored.ok || !stored.tournament) return { ok: false, msg: 'Campeonato no encontrado.' };
     const tournament = stored.tournament;
-    const match = tournament.matches.find(function(item) { return item.id === text(data.matchId); });
+    const match = tournament.matches.find(function(item) { return item.id === text_(data.matchId); });
     if (!match) return { ok: false, msg: 'Partido no encontrado.' };
     if (!match.player1 || !match.player2) return { ok: false, msg: 'El partido aun no tiene ambos jugadores definidos.' };
-    const newBookingId = isElsewhere ? '' : bookingDocumentId(courtId, dateStr, slot);
+    const newBookingId = isElsewhere ? '' : bookingDocumentId_(courtId, dateStr, slot);
     let booking = null;
     if (!isElsewhere) {
-      const availability = getAvailableSlots(dateStr, data.idToken, courtId);
+      const availability = getAvailableSlots_(dateStr, data.idToken, courtId);
       const busyLabels = (availability && availability.busyLabels && availability.busyLabels[courtId]) || {};
       const available = availability.ok && ((Array.isArray(availability.courts[courtId]) && availability.courts[courtId].indexOf(slot) >= 0) || busyLabels[slot] === 'Clases UCTenis');
-      const existing = getBookingDocument(newBookingId, data.idToken);
+      const existing = getBookingDocument_(newBookingId, data.idToken);
       const ownsExisting = existing.ok && existing.booking && existing.booking.tournamentId === tournament.id && existing.booking.matchId === match.id;
       if (!available && !ownsExisting) return { ok: false, msg: 'La cancha ya no esta disponible en ese horario.' };
       if (match.bookingId && match.bookingId !== newBookingId) {
-        const releasedPrevious = releaseTournamentBooking(match.bookingId, data.idToken);
+        const releasedPrevious = releaseTournamentBooking_(match.bookingId, data.idToken);
         if (!releasedPrevious || !releasedPrevious.ok) {
           return {
             ok: false,
@@ -5821,32 +5366,32 @@ function adminScheduleTournamentMatch(data) {
       const now = new Date().toISOString();
       booking = ownsExisting ? existing.booking : {
         id: newBookingId, courtId: courtId, date: dateStr, slot: slot,
-        userId: 'tournament:' + tournament.id, email: verifyGoogleIdToken(data.idToken) || '',
-        emailLower: verifyGoogleIdToken(data.idToken) || '', name: tournament.name,
+        userId: 'tournament:' + tournament.id, email: verifyGoogleIdToken_(data.idToken) || '',
+        emailLower: verifyGoogleIdToken_(data.idToken) || '', name: tournament.name,
         userType: 'admin', userTypeLabel: 'Campeonato UCTenis',
         status: 'pending_calendar', calendarEventId: '', syncAttempts: 0,
         createdAt: now, tournamentId: tournament.id, matchId: match.id
       };
       booking.guestEmails = [match.player1.email, match.player2.email].filter(Boolean);
-      booking.matchTitle = '[' + getCourtName(courtId) + '] ' + tournament.name + ': ' + match.player1.name + ' vs ' + match.player2.name;
+      booking.matchTitle = '[' + getCourtName_(courtId) + '] ' + tournament.name + ': ' + match.player1.name + ' vs ' + match.player2.name;
       booking.updatedAt = now;
-      const reserved = saveBookingDocument(booking, data.idToken);
+      const reserved = saveBookingDocument_(booking, data.idToken);
       if (!reserved.ok) return reserved;
       try {
-        const event = findCalendarEventForBooking(booking) || createBookingCalendarEvent(booking);
+        const event = findCalendarEventForBooking_(booking) || createBookingCalendarEvent_(booking);
         booking.calendarEventId = event.getId();
         booking.status = 'confirmed';
         booking.calendarSyncedAt = new Date().toISOString();
         booking.updatedAt = booking.calendarSyncedAt;
         booking.syncError = '';
-        saveBookingDocument(booking, data.idToken);
+        saveBookingDocument_(booking, data.idToken);
       } catch (error) {
         booking.status = 'calendar_retry';
         booking.syncError = error.message;
-        saveBookingDocument(booking, data.idToken);
+        saveBookingDocument_(booking, data.idToken);
       }
     } else if (match.bookingId) {
-      const releasedPrevious = releaseTournamentBooking(match.bookingId, data.idToken);
+      const releasedPrevious = releaseTournamentBooking_(match.bookingId, data.idToken);
       if (!releasedPrevious || !releasedPrevious.ok) {
         return {
           ok: false,
@@ -5855,32 +5400,32 @@ function adminScheduleTournamentMatch(data) {
       }
     }
     const previous = match.date && match.slot && (match.date !== dateStr || match.slot !== slot || match.courtId !== courtId)
-      ? leagueOptionLabel({ date: match.date, slot: match.slot, courtId: match.courtId || courtId }) : '';
+      ? leagueOptionLabel_({ date: match.date, slot: match.slot, courtId: match.courtId || courtId }) : '';
     const unchanged = match.date === dateStr && match.slot === slot && match.courtId === courtId;
     match.date = dateStr; match.slot = slot; match.courtId = courtId; match.bookingId = booking ? booking.id : '';
     match.status = match.status === 'completed' ? 'completed' : 'scheduled';
     tournament.status = tournament.status === 'finished' ? 'finished' : 'in_progress';
     tournament.updatedAt = new Date().toISOString();
-    const saved = writeTournament(tournament, data.idToken);
+    const saved = writeTournament_(tournament, data.idToken);
     if (!saved.ok) return saved;
 
     // Correo de confirmación con la hora a cada jugador (si se volvió a
     // guardar la misma hora, no se repite el aviso).
     const emails = { sent: [], failed: [], skipped: [] };
     if (!unchanged) {
-      const when = leagueOptionLabel({ date: dateStr, slot: slot, courtId: courtId });
+      const when = leagueOptionLabel_({ date: dateStr, slot: slot, courtId: courtId });
       [{ me: match.player1, rival: match.player2 }, { me: match.player2, rival: match.player1 }].forEach(function(p) {
-        const to = text(p.me.email).toLowerCase();
-        if (!to) { emails.skipped.push(text(p.me.name)); return; }
-        const ok = sendLeagueMail(to,
-          (previous ? '🔁 ' + tournament.name + ': cambió la hora de tu partido vs ' : '📅 ' + tournament.name + ': tu partido vs ') + text(p.rival.name) + ' · ' + when,
-          leagueEmailHtml(previous ? 'Cambió la hora de tu partido' : 'Tu partido quedó agendado', 'Hola <strong>' + escapeHtmlBday(text(p.me.name).split(' ')[0]) + '</strong>,', [
-            'Tu partido de <strong>' + escapeHtmlBday(match.roundName || 'campeonato') + '</strong> contra <strong>' + escapeHtmlBday(p.rival.name) + '</strong> quedó agendado y la cancha reservada:',
-            '<span style="display:block;padding:14px;border-radius:12px;background:#fef3c7;color:#78350f;font-size:17px;font-weight:bold;text-align:center;">📅 ' + escapeHtmlBday(when) + '</span>',
-            previous ? 'La hora anterior (<s>' + escapeHtmlBday(previous) + '</s>) quedó liberada.' : '',
+        const to = text_(p.me.email).toLowerCase();
+        if (!to) { emails.skipped.push(text_(p.me.name)); return; }
+        const ok = sendLeagueMail_(to,
+          (previous ? '🔁 ' + tournament.name + ': cambió la hora de tu partido vs ' : '📅 ' + tournament.name + ': tu partido vs ') + text_(p.rival.name) + ' · ' + when,
+          leagueEmailHtml_(previous ? 'Cambió la hora de tu partido' : 'Tu partido quedó agendado', 'Hola <strong>' + escapeHtmlBday_(text_(p.me.name).split(' ')[0]) + '</strong>,', [
+            'Tu partido de <strong>' + escapeHtmlBday_(match.roundName || 'campeonato') + '</strong> contra <strong>' + escapeHtmlBday_(p.rival.name) + '</strong> quedó agendado y la cancha reservada:',
+            '<span style="display:block;padding:14px;border-radius:12px;background:#fef3c7;color:#78350f;font-size:17px;font-weight:bold;text-align:center;">📅 ' + escapeHtmlBday_(when) + '</span>',
+            previous ? 'La hora anterior (<s>' + escapeHtmlBday_(previous) + '</s>) quedó liberada.' : '',
             'También te llega la invitación de Google Calendar. Si no puedes a esa hora, avísale a la organización cuanto antes.'
-          ].filter(Boolean), leagueButton(LEAGUE_SITE_URL + 'campeonato.html?id=' + encodeURIComponent(tournament.id), 'Ver el campeonato', true),
-          'Organización · ' + escapeHtmlBday(tournament.organizer || 'UCTenis Club'), tournament.name));
+          ].filter(Boolean), leagueButton_(LEAGUE_SITE_URL + 'campeonato.html?id=' + encodeURIComponent(tournament.id), 'Ver el campeonato', true),
+          'Organización · ' + escapeHtmlBday_(tournament.organizer || 'UCTenis Club'), tournament.name));
         (ok ? emails.sent : emails.failed).push(to);
       });
     }
@@ -5890,7 +5435,7 @@ function adminScheduleTournamentMatch(data) {
   }
 }
 
-function tournamentNewsForResult(tournament, match, winner, scoreLabel) {
+function tournamentNewsForResult_(tournament, match, winner, scoreLabel) {
   const isFinal = match.roundName === 'Final';
   return {
     id: 'news_' + new Date().getTime().toString(36),
@@ -5902,51 +5447,51 @@ function tournamentNewsForResult(tournament, match, winner, scoreLabel) {
   };
 }
 
-function adminRecordTournamentMatch(data) {
-  if (!isAdminRequest(data)) return { ok: false, msg: 'Acceso reservado al administrador.' };
+function adminRecordTournamentMatch_(data) {
+  if (!isAdminRequest_(data)) return { ok: false, msg: 'Acceso reservado al administrador.' };
   const lock = LockService.getScriptLock();
   lock.waitLock(15000);
   try {
-    const stored = readTournament(text(data.id), data.idToken);
+    const stored = readTournament_(text_(data.id), data.idToken);
     if (!stored.ok || !stored.tournament) return { ok: false, msg: 'Campeonato no encontrado.' };
     const tournament = stored.tournament;
-    const match = tournament.matches.find(function(item) { return item.id === text(data.matchId); });
+    const match = tournament.matches.find(function(item) { return item.id === text_(data.matchId); });
     if (!match || !match.player1 || !match.player2) return { ok: false, msg: 'Partido incompleto o no encontrado.' };
-    const sets = parseTournamentSets(data.sets);
-    const score = validateTournamentScore(sets, text(data.walkoverWinnerId), match.player1, match.player2);
+    const sets = parseTournamentSets_(data.sets);
+    const score = validateTournamentScore_(sets, text_(data.walkoverWinnerId), match.player1, match.player2);
     if (!score.ok) return score;
     const winner = score.winnerId === match.player1.id ? match.player1 : match.player2;
     match.score = sets;
     match.scoreLabel = score.label;
-    match.winner = tournamentPlayerSnapshot(winner);
+    match.winner = tournamentPlayerSnapshot_(winner);
     match.status = 'completed';
     match.completedAt = new Date().toISOString();
-    match.recordedBy = verifyGoogleIdToken(data.idToken) || '';
-    setTournamentNextPlayer(tournament.matches, match, winner);
-    autoAdvanceTournamentByes(tournament.matches);
+    match.recordedBy = verifyGoogleIdToken_(data.idToken) || '';
+    setTournamentNextPlayer_(tournament.matches, match, winner);
+    autoAdvanceTournamentByes_(tournament.matches);
     if (match.roundName === 'Final') {
-      tournament.champion = tournamentPlayerSnapshot(winner);
+      tournament.champion = tournamentPlayerSnapshot_(winner);
       tournament.status = 'finished';
     } else if (tournament.status === 'draw') {
       tournament.status = 'in_progress';
     }
-    tournament.news = [tournamentNewsForResult(tournament, match, winner, score.label)].concat(tournament.news || []).slice(0, 40);
+    tournament.news = [tournamentNewsForResult_(tournament, match, winner, score.label)].concat(tournament.news || []).slice(0, 40);
     tournament.updatedAt = new Date().toISOString();
-    return writeTournament(tournament, data.idToken);
+    return writeTournament_(tournament, data.idToken);
   } finally {
     lock.releaseLock();
   }
 }
 
-function adminDeleteTournament(data) {
-  if (!isAdminRequest(data)) return { ok: false, msg: 'Acceso reservado al administrador.' };
-  const stored = readTournament(text(data.id), data.idToken);
+function adminDeleteTournament_(data) {
+  if (!isAdminRequest_(data)) return { ok: false, msg: 'Acceso reservado al administrador.' };
+  const stored = readTournament_(text_(data.id), data.idToken);
   if (!stored.ok || !stored.tournament) return { ok: false, msg: 'Campeonato no encontrado.' };
   stored.tournament.status = 'archived';
   stored.tournament.published = false;
   stored.tournament.featured = false;
   stored.tournament.updatedAt = new Date().toISOString();
-  return writeTournament(stored.tournament, data.idToken);
+  return writeTournament_(stored.tournament, data.idToken);
 }
 
 /**
@@ -5957,9 +5502,9 @@ function adminDeleteTournament(data) {
  * su evento borrado de Calendar) -- si no, esas canchas quedaban bloqueadas
  * para siempre aunque el campeonato ya no existiera.
  */
-function adminPermanentlyDeleteTournament(data) {
-  if (!isAdminRequest(data)) return { ok: false, msg: 'Acceso reservado al administrador.' };
-  const id = text(data.id);
+function adminPermanentlyDeleteTournament_(data) {
+  if (!isAdminRequest_(data)) return { ok: false, msg: 'Acceso reservado al administrador.' };
+  const id = text_(data.id);
   if (!id) return { ok: false, msg: 'Falta el ID del campeonato.' };
 
   // Se serializa con la programacion de partidos. Sin este lock, un admin
@@ -5968,14 +5513,14 @@ function adminPermanentlyDeleteTournament(data) {
   const lock = LockService.getScriptLock();
   lock.waitLock(15000);
   try {
-    const stored = readTournament(id, data.idToken);
+    const stored = readTournament_(id, data.idToken);
     if (!stored.ok) return stored;
 
     const bookingIds = [];
     const seenBookingIds = {};
     if (stored.tournament) {
       (stored.tournament.matches || []).forEach(function(match) {
-        const bookingId = text(match.bookingId);
+        const bookingId = text_(match.bookingId);
         if (bookingId && !seenBookingIds[bookingId]) {
           seenBookingIds[bookingId] = true;
           bookingIds.push(bookingId);
@@ -5985,7 +5530,7 @@ function adminPermanentlyDeleteTournament(data) {
 
     const releaseErrors = [];
     bookingIds.forEach(function(bookingId) {
-      const released = releaseTournamentBooking(bookingId, data.idToken, 'tournament_deleted');
+      const released = releaseTournamentBooking_(bookingId, data.idToken, 'tournament_deleted');
       if (!released || !released.ok) {
         releaseErrors.push((released && released.msg) || ('No se pudo liberar la reserva ' + bookingId + '.'));
       }
@@ -6001,7 +5546,7 @@ function adminPermanentlyDeleteTournament(data) {
       };
     }
 
-    const response = UrlFetchApp.fetch(tournamentFirestoreUrl(id), bookingFetchOptions('delete', undefined, data.idToken));
+    const response = UrlFetchApp.fetch(tournamentFirestoreUrl_(id), bookingFetchOptions_('delete', undefined, data.idToken));
     const code = response.getResponseCode();
     if (code !== 200 && code !== 404) {
       return { ok: false, msg: 'No se pudo eliminar el campeonato (' + code + '): ' + response.getContentText().substring(0, 180) };
@@ -6031,7 +5576,7 @@ const LEAGUE_PROPOSALS_COLLECTION = 'league_proposals';
 const LEAGUE_SITE_URL = 'https://uctenis.github.io/reservas-canchas/';
 const LEAGUE_MAX_OPTIONS = 3;
 
-function leagueProposalUrl(id) {
+function leagueProposalUrl_(id) {
   return 'https://firestore.googleapis.com/v1/projects/'
     + encodeURIComponent(CONFIG.FIREBASE_PROJECT_ID)
     + '/databases/(default)/documents/' + LEAGUE_PROPOSALS_COLLECTION
@@ -6039,56 +5584,56 @@ function leagueProposalUrl(id) {
     + '?key=' + encodeURIComponent(CONFIG.FIREBASE_API_KEY);
 }
 
-function saveLeagueProposal(proposal) {
+function saveLeagueProposal_(proposal) {
   const fields = {};
-  Object.keys(proposal).forEach(function(k) { fields[k] = jsToFirestoreValue(proposal[k]); });
-  const response = UrlFetchApp.fetch(leagueProposalUrl(proposal.id), bookingFetchOptions('patch', { fields: fields }));
+  Object.keys(proposal).forEach(function(k) { fields[k] = jsToFirestoreValue_(proposal[k]); });
+  const response = UrlFetchApp.fetch(leagueProposalUrl_(proposal.id), bookingFetchOptions_('patch', { fields: fields }));
   const code = response.getResponseCode();
   if (code < 200 || code >= 300) return { ok: false, msg: 'No se pudo guardar la propuesta (' + code + ').' };
   return { ok: true };
 }
 
-function readLeagueProposal(id) {
-  const response = UrlFetchApp.fetch(leagueProposalUrl(id), bookingFetchOptions('get'));
+function readLeagueProposal_(id) {
+  const response = UrlFetchApp.fetch(leagueProposalUrl_(id), bookingFetchOptions_('get'));
   if (response.getResponseCode() === 404) return null;
   if (response.getResponseCode() !== 200) throw new Error('No se pudo leer la propuesta.');
   const doc = JSON.parse(response.getContentText());
-  return firestoreValueToJs({ mapValue: { fields: doc.fields || {} } }) || null;
+  return firestoreValueToJs_({ mapValue: { fields: doc.fields || {} } }) || null;
 }
 
 /** Propuestas pendientes; con `email`, solo las que involucran a ese jugador. */
-function listPendingLeagueProposals(email) {
+function listPendingLeagueProposals_(email) {
   const url = 'https://firestore.googleapis.com/v1/projects/' + encodeURIComponent(CONFIG.FIREBASE_PROJECT_ID)
     + '/databases/(default)/documents:runQuery?key=' + encodeURIComponent(CONFIG.FIREBASE_API_KEY);
   const query = { structuredQuery: { from: [{ collectionId: LEAGUE_PROPOSALS_COLLECTION }],
     where: { fieldFilter: { field: { fieldPath: 'status' }, op: 'EQUAL', value: { stringValue: 'pendiente' } } } } };
-  const response = UrlFetchApp.fetch(url, bookingFetchOptions('post', query));
+  const response = UrlFetchApp.fetch(url, bookingFetchOptions_('post', query));
   if (response.getResponseCode() !== 200) throw new Error('No se pudieron leer las propuestas.');
-  const needle = text(email).toLowerCase();
+  const needle = text_(email).toLowerCase();
   return (JSON.parse(response.getContentText()) || [])
     .filter(function(row) { return row.document; })
-    .map(function(row) { return firestoreValueToJs({ mapValue: { fields: row.document.fields || {} } }) || {}; })
+    .map(function(row) { return firestoreValueToJs_({ mapValue: { fields: row.document.fields || {} } }) || {}; })
     .filter(function(p) { return !needle || p.fromEmail === needle || p.toEmail === needle; });
 }
 
-function leagueOptionLabel(option) {
-  const parts = text(option.date).split('-').map(Number);
+function leagueOptionLabel_(option) {
+  const parts = text_(option.date).split('-').map(Number);
   const d = new Date(parts[0], parts[1] - 1, parts[2]);
   const days = ['Dom', 'Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb'];
   const months = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
-  return days[d.getDay()] + ' ' + d.getDate() + ' ' + months[d.getMonth()] + ' · ' + option.slot + ' · ' + getCourtName(option.courtId);
+  return days[d.getDay()] + ' ' + d.getDate() + ' ' + months[d.getMonth()] + ' · ' + option.slot + ' · ' + getCourtName_(option.courtId);
 }
 
-function leagueDateLabel(iso) {
-  const parts = text(iso).split('-').map(Number);
-  if (parts.length !== 3) return text(iso);
+function leagueDateLabel_(iso) {
+  const parts = text_(iso).split('-').map(Number);
+  if (parts.length !== 3) return text_(iso);
   const months = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
   return parts[2] + ' de ' + months[parts[1] - 1];
 }
 
 /** Enlace de WhatsApp a un teléfono chileno (acepta 9XXXXXXXX, +569…, etc.). */
-function leagueWhatsAppUrl(phone, message) {
-  let digits = text(phone).replace(/[^0-9]/g, '');
+function leagueWhatsAppUrl_(phone, message) {
+  let digits = text_(phone).replace(/[^0-9]/g, '');
   if (!digits) return '';
   if (digits.length === 8) digits = '569' + digits;
   else if (digits.length === 9 && digits.charAt(0) === '9') digits = '56' + digits;
@@ -6096,20 +5641,20 @@ function leagueWhatsAppUrl(phone, message) {
   return 'https://wa.me/' + digits + '?text=' + encodeURIComponent(message || '');
 }
 
-function leaguePlayerPhone(email) {
+function leaguePlayerPhone_(email) {
   try {
-    const found = findFirebasePlayerByEmail(email, true);
-    return found && found.player ? text(found.player.telefono) : '';
+    const found = findFirebasePlayerByEmail_(email, true);
+    return found && found.player ? text_(found.player.telefono) : '';
   } catch (e) { return ''; }
 }
 
 /** Carcasa común de los correos de la liga (ámbar, como la página). */
-function leagueEmailHtml(headline, greeting, paragraphs, buttonsHtml, footnote, kicker) {
+function leagueEmailHtml_(headline, greeting, paragraphs, buttonsHtml, footnote, kicker) {
   return [
     '<div style="background:#f4f1e8;padding:22px 10px;font-family:Arial,Helvetica,sans-serif;">',
     '<div style="max-width:560px;margin:0 auto;background:#ffffff;border-radius:16px;overflow:hidden;box-shadow:0 6px 24px rgba(10,23,18,.12);">',
     '<div style="background:linear-gradient(135deg,#78350f,#0a1712);padding:26px 24px;text-align:center;">',
-    '<p style="color:#fbbf24;margin:0;font-size:12px;font-weight:bold;letter-spacing:1.6px;text-transform:uppercase;">' + escapeHtmlBday(kicker || 'Campeonato de Liga UCTenis') + '</p>',
+    '<p style="color:#fbbf24;margin:0;font-size:12px;font-weight:bold;letter-spacing:1.6px;text-transform:uppercase;">' + escapeHtmlBday_(kicker || 'Campeonato de Liga UCTenis') + '</p>',
     '<h1 style="color:#ffffff;margin:10px 0 0;font-size:22px;line-height:1.3;">' + headline + '</h1>',
     '</div>',
     '<div style="padding:24px 26px 10px;">',
@@ -6123,16 +5668,16 @@ function leagueEmailHtml(headline, greeting, paragraphs, buttonsHtml, footnote, 
   ].join('');
 }
 
-function leagueButton(href, label, primary) {
+function leagueButton_(href, label, primary) {
   return '<a href="' + href + '" style="display:block;margin:0 0 10px;padding:13px 18px;border-radius:10px;text-align:center;text-decoration:none;font-weight:bold;font-size:15px;'
     + (primary ? 'background:#f59e0b;color:#0a1712;' : 'background:#ffffff;color:#0a1712;border:2px solid #f59e0b;') + '">' + label + '</a>';
 }
 
-function leagueWhatsAppButton(url, name) {
-  return url ? '<a href="' + url + '" style="display:block;margin:0 0 10px;padding:12px 18px;border-radius:10px;text-align:center;text-decoration:none;font-weight:bold;font-size:14px;background:#25d366;color:#ffffff;">💬 Escribirle a ' + escapeHtmlBday(name) + ' por WhatsApp</a>' : '';
+function leagueWhatsAppButton_(url, name) {
+  return url ? '<a href="' + url + '" style="display:block;margin:0 0 10px;padding:12px 18px;border-radius:10px;text-align:center;text-decoration:none;font-weight:bold;font-size:14px;background:#25d366;color:#ffffff;">💬 Escribirle a ' + escapeHtmlBday_(name) + ' por WhatsApp</a>' : '';
 }
 
-function sendLeagueMail(to, subject, html) {
+function sendLeagueMail_(to, subject, html) {
   if (!to) return false;
   try {
     MailApp.sendEmail({ to: to, subject: subject, htmlBody: html, name: 'UCTenis Liga', replyTo: (CONFIG.ADMINS.emails || [])[0] || '' });
@@ -6147,31 +5692,31 @@ function sendLeagueMail(to, subject, html) {
  * Jugador propone horarios a su rival de la fecha.
  * data: { idToken, fromId, toId, toEmail, toNombre, fromNombre, genero, fecha (n° de fecha), plazo (yyyy-MM-dd), options: [{date, slot, courtId}], nota }
  */
-function leagueProposeSlots(data) {
-  const fromEmail = verifyGoogleIdToken(data && data.idToken);
+function leagueProposeSlots_(data) {
+  const fromEmail = verifyGoogleIdToken_(data && data.idToken);
   if (!fromEmail) return { ok: false, msg: 'Tu sesión de Google venció. Vuelve a ingresar.' };
-  if (!isLeagueEnrolledEmail(fromEmail)) return { ok: false, msg: 'Solo los inscritos en la liga pueden proponer horarios.' };
-  const toEmail = text(data.toEmail).toLowerCase();
+  if (!isLeagueEnrolledEmail_(fromEmail)) return { ok: false, msg: 'Solo los inscritos en la liga pueden proponer horarios.' };
+  const toEmail = text_(data.toEmail).toLowerCase();
   if (!toEmail || toEmail === fromEmail) return { ok: false, msg: 'Rival no válido.' };
 
   const today = Utilities.formatDate(new Date(), 'America/Santiago', 'yyyy-MM-dd');
   const limit = Utilities.formatDate(new Date(Date.now() + LEAGUE_MAX_ADVANCE_DAYS * 86400000), 'America/Santiago', 'yyyy-MM-dd');
-  const plazo = text(data.plazo);
+  const plazo = text_(data.plazo);
   const raw = Array.isArray(data.options) ? data.options.slice(0, LEAGUE_MAX_OPTIONS) : [];
   const options = [];
   for (let i = 0; i < raw.length; i++) {
-    const o = { date: text(raw[i].date), slot: text(raw[i].slot), courtId: text(raw[i].courtId) || 'otro' };
+    const o = { date: text_(raw[i].date), slot: text_(raw[i].slot), courtId: text_(raw[i].courtId) || 'otro' };
     const isElsewhere = o.courtId === 'otro';
     if (!/^\d{4}-\d{2}-\d{2}$/.test(o.date) || !/^\d{1,2}:\d{2}$/.test(o.slot) || (!isElsewhere && !CONFIG.CALENDARS[o.courtId])) {
       return { ok: false, msg: 'Uno de los horarios no es válido.' };
     }
     if (o.date < today || o.date > limit) {
-      return { ok: false, msg: 'El ' + leagueOptionLabel(o) + ' queda fuera del rango de reserva disponible.' };
+      return { ok: false, msg: 'El ' + leagueOptionLabel_(o) + ' queda fuera del rango de reserva disponible.' };
     }
     if (!isElsewhere) {
-      const free = getAvailableSlots(o.date, data.idToken, o.courtId);
+      const free = getAvailableSlots_(o.date, data.idToken, o.courtId);
       if (!free.ok || !Array.isArray(free.courts[o.courtId]) || free.courts[o.courtId].indexOf(o.slot) < 0) {
-        return { ok: false, msg: 'El ' + leagueOptionLabel(o) + ' ya no está libre. Elige otro.' };
+        return { ok: false, msg: 'El ' + leagueOptionLabel_(o) + ' ya no está libre. Elige otro.' };
       }
     }
     options.push(o);
@@ -6181,11 +5726,11 @@ function leagueProposeSlots(data) {
   // Una propuesta nueva entre los mismos dos reemplaza a las anteriores
   // (también la contrapropuesta de quien respondió "ninguna me sirve").
   try {
-    listPendingLeagueProposals(fromEmail).forEach(function(p) {
+    listPendingLeagueProposals_(fromEmail).forEach(function(p) {
       if ((p.fromEmail === fromEmail && p.toEmail === toEmail) || (p.fromEmail === toEmail && p.toEmail === fromEmail)) {
         p.status = 'reemplazada';
         p.respondedAt = new Date().toISOString();
-        saveLeagueProposal(p);
+        saveLeagueProposal_(p);
       }
     });
   } catch (e) { console.warn('No se pudieron cerrar propuestas anteriores:', e.message); }
@@ -6193,48 +5738,48 @@ function leagueProposeSlots(data) {
   const now = new Date().toISOString();
   const proposal = {
     id: 'prop_' + Utilities.getUuid().replace(/-/g, '').substring(0, 16),
-    temporada: text(data.temporada) || '2026',
+    temporada: text_(data.temporada) || '2026',
     fecha: Number(data.fecha) || 0,
     plazo: plazo,
-    genero: text(data.genero),
-    fromId: text(data.fromId), fromEmail: fromEmail, fromNombre: text(data.fromNombre) || fromEmail,
-    toId: text(data.toId), toEmail: toEmail, toNombre: text(data.toNombre) || toEmail,
+    genero: text_(data.genero),
+    fromId: text_(data.fromId), fromEmail: fromEmail, fromNombre: text_(data.fromNombre) || fromEmail,
+    toId: text_(data.toId), toEmail: toEmail, toNombre: text_(data.toNombre) || toEmail,
     options: options,
-    nota: text(data.nota).substring(0, 240),
+    nota: text_(data.nota).substring(0, 240),
     status: 'pendiente',
     createdAt: now
   };
-  const saved = saveLeagueProposal(proposal);
+  const saved = saveLeagueProposal_(proposal);
   if (!saved.ok) return saved;
 
-  const first = escapeHtmlBday(text(proposal.toNombre).split(' ')[0]);
-  const fromName = escapeHtmlBday(proposal.fromNombre);
+  const first = escapeHtmlBday_(text_(proposal.toNombre).split(' ')[0]);
+  const fromName = escapeHtmlBday_(proposal.fromNombre);
   const buttons = options.map(function(o, i) {
-    return leagueButton(LEAGUE_SITE_URL + 'liga.html?propuesta=' + proposal.id + '&opcion=' + (i + 1), '✅ ' + leagueOptionLabel(o), i === 0);
+    return leagueButton_(LEAGUE_SITE_URL + 'liga.html?propuesta=' + proposal.id + '&opcion=' + (i + 1), '✅ ' + leagueOptionLabel_(o), i === 0);
   }).join('')
-    + leagueButton(LEAGUE_SITE_URL + 'liga.html?propuesta=' + proposal.id + '&opcion=0', 'Ninguna me sirve · proponer otros horarios', false)
-    + leagueWhatsAppButton(leagueWhatsAppUrl(leaguePlayerPhone(fromEmail), 'Hola ' + text(proposal.fromNombre).split(' ')[0] + ', vi tu propuesta para nuestro partido de liga 🎾'), text(proposal.fromNombre).split(' ')[0]);
-  const html = leagueEmailHtml(
+    + leagueButton_(LEAGUE_SITE_URL + 'liga.html?propuesta=' + proposal.id + '&opcion=0', 'Ninguna me sirve · proponer otros horarios', false)
+    + leagueWhatsAppButton_(leagueWhatsAppUrl_(leaguePlayerPhone_(fromEmail), 'Hola ' + text_(proposal.fromNombre).split(' ')[0] + ', vi tu propuesta para nuestro partido de liga 🎾'), text_(proposal.fromNombre).split(' ')[0]);
+  const html = leagueEmailHtml_(
     fromName + ' te propone horarios' + (proposal.fecha ? ' para la Fecha ' + proposal.fecha : ''),
     'Hola <strong>' + first + '</strong>,',
     [
-      '<strong>' + fromName + '</strong> eligió ' + (options.length === 1 ? 'un horario' : options.length + ' horarios') + ' con cancha libre para su partido' + (proposal.plazo ? ' (plazo: <strong>' + leagueDateLabel(proposal.plazo) + '</strong>)' : '') + '. Toca el que te acomode: se reserva la cancha y el partido queda confirmado para los dos.',
-      proposal.nota ? '<em style="color:#78350f;">“' + escapeHtmlBday(proposal.nota) + '”</em>' : ''
+      '<strong>' + fromName + '</strong> eligió ' + (options.length === 1 ? 'un horario' : options.length + ' horarios') + ' con cancha libre para su partido' + (proposal.plazo ? ' (plazo: <strong>' + leagueDateLabel_(proposal.plazo) + '</strong>)' : '') + '. Toca el que te acomode: se reserva la cancha y el partido queda confirmado para los dos.',
+      proposal.nota ? '<em style="color:#78350f;">“' + escapeHtmlBday_(proposal.nota) + '”</em>' : ''
     ].filter(Boolean),
     buttons,
     'Si alguien toma la cancha antes, te pediremos elegir otro horario.'
   );
-  sendLeagueMail(toEmail, '🎾 Liga: ' + proposal.fromNombre + ' te propone ' + (options.length === 1 ? 'un horario' : options.length + ' horarios'), html);
+  sendLeagueMail_(toEmail, '🎾 Liga: ' + proposal.fromNombre + ' te propone ' + (options.length === 1 ? 'un horario' : options.length + ' horarios'), html);
   return { ok: true, proposal: proposal };
 }
 
 /** Propuestas pendientes del jugador (enviadas y recibidas). */
-function leagueMyProposals(data) {
-  const email = verifyGoogleIdToken(data && data.idToken);
+function leagueMyProposals_(data) {
+  const email = verifyGoogleIdToken_(data && data.idToken);
   if (!email) return { ok: false, msg: 'Tu sesión de Google venció.' };
   try {
     const today = Utilities.formatDate(new Date(), 'America/Santiago', 'yyyy-MM-dd');
-    const list = listPendingLeagueProposals(email).map(function(p) {
+    const list = listPendingLeagueProposals_(email).map(function(p) {
       p.options = (p.options || []).filter(function(o) { return o.date >= today; });
       return p;
     }).filter(function(p) { return p.options.length; });
@@ -6244,13 +5789,13 @@ function leagueMyProposals(data) {
   }
 }
 
-function leagueGetProposal(data) {
-  const email = verifyGoogleIdToken(data && data.idToken);
+function leagueGetProposal_(data) {
+  const email = verifyGoogleIdToken_(data && data.idToken);
   if (!email) return { ok: false, msg: 'Tu sesión de Google venció.' };
   try {
-    const p = readLeagueProposal(text(data.id));
+    const p = readLeagueProposal_(text_(data.id));
     if (!p) return { ok: false, msg: 'La propuesta ya no existe.' };
-    if (p.fromEmail !== email && p.toEmail !== email && !isLeagueAdminRequest(data.idToken)) return { ok: false, msg: 'Esta propuesta no es tuya.' };
+    if (p.fromEmail !== email && p.toEmail !== email && !isLeagueAdminRequest_(data.idToken)) return { ok: false, msg: 'Esta propuesta no es tuya.' };
     return { ok: true, email: email, proposal: p };
   } catch (e) {
     return { ok: false, msg: e.message };
@@ -6262,11 +5807,11 @@ function leagueGetProposal(data) {
  * anticipación extendida de liga), se registra el partido ya aceptado,
  * se agregan ambos a la cita de Calendar y se avisa a los dos.
  */
-function leagueAcceptProposal(data) {
-  const email = verifyGoogleIdToken(data && data.idToken);
+function leagueAcceptProposal_(data) {
+  const email = verifyGoogleIdToken_(data && data.idToken);
   if (!email) return { ok: false, msg: 'Tu sesión de Google venció. Vuelve a ingresar.' };
   let proposal;
-  try { proposal = readLeagueProposal(text(data.id)); } catch (e) { return { ok: false, msg: e.message }; }
+  try { proposal = readLeagueProposal_(text_(data.id)); } catch (e) { return { ok: false, msg: e.message }; }
   if (!proposal) return { ok: false, msg: 'La propuesta ya no existe.' };
   if (proposal.toEmail !== email) return { ok: false, msg: 'Solo ' + proposal.toNombre + ' puede aceptar esta propuesta.' };
   if (proposal.status !== 'pendiente') {
@@ -6277,7 +5822,7 @@ function leagueAcceptProposal(data) {
   const isElsewhere = !option.courtId || option.courtId === 'otro';
   let booking = { ok: true, booking: null };
   if (!isElsewhere) {
-    booking = createBooking({
+    booking = createBooking_({
       idToken: data.idToken, email: email, name: proposal.toNombre, userId: proposal.toId,
       date: option.date, slot: option.slot, courtId: option.courtId, motivo: 'liga'
     });
@@ -6285,8 +5830,8 @@ function leagueAcceptProposal(data) {
   }
 
   const now = new Date().toISOString();
-  const courtName = getCourtName(option.courtId);
-  const challenge = normalizeChallengeCompletion({
+  const courtName = getCourtName_(option.courtId);
+  const challenge = normalizeChallengeCompletion_({
     id: 'chal-' + Date.now(),
     retadorId: proposal.fromId, retadorNombre: proposal.fromNombre, retadorEmail: proposal.fromEmail,
     retadoId: proposal.toId, retadoNombre: proposal.toNombre, retadoEmail: proposal.toEmail,
@@ -6297,18 +5842,18 @@ function leagueAcceptProposal(data) {
     fechaConfirmacion: '', confirmadoPor: '', resultadoReclamado: false, reclamoResultado: '',
     fechaReclamo: '', reclamadoPor: '', rankingAplicado: ''
   });
-  getChallengesSheet().appendRow(challengeToRow(challenge));
+  getChallengesSheet_().appendRow(challengeToRow_(challenge));
 
-  const invite = createChallengeCalendarInvite({
+  const invite = createChallengeCalendarInvite_({
     challengeId: challenge.id, retadorNombre: challenge.retadorNombre, retadorEmail: challenge.retadorEmail,
     retadoNombre: challenge.retadoNombre, retadoEmail: challenge.retadoEmail,
-    fecha: option.date, fechaLabel: leagueOptionLabel(option), slot: option.slot, cancha: courtName,
+    fecha: option.date, fechaLabel: leagueOptionLabel_(option), slot: option.slot, cancha: courtName,
     courtId: option.courtId, bookingId: challenge.bookingId, tipo: 'liga'
   });
 
-  const mirror = mirrorLeagueChallenge(challenge, {
+  const mirror = mirrorLeagueChallenge_(challenge, {
     courtLabel: courtName,
-    ligaTemporada: text(proposal.temporada),
+    ligaTemporada: text_(proposal.temporada),
     ligaFecha: Number(proposal.fecha) || 0,
     propuestaId: proposal.id
   });
@@ -6317,17 +5862,17 @@ function leagueAcceptProposal(data) {
   proposal.respondedAt = now;
   proposal.chosen = Number(data.opcion);
   proposal.challengeId = challenge.id;
-  saveLeagueProposal(proposal);
+  saveLeagueProposal_(proposal);
 
-  const when = leagueOptionLabel(option);
+  const when = leagueOptionLabel_(option);
   [{ to: proposal.fromEmail, me: proposal.fromNombre, rival: proposal.toNombre },
    { to: proposal.toEmail, me: proposal.toNombre, rival: proposal.fromNombre }].forEach(function(p) {
-    sendLeagueMail(p.to, '✅ Liga confirmada: ' + proposal.fromNombre + ' vs ' + proposal.toNombre + ' · ' + when,
-      leagueEmailHtml('¡Partido confirmado!', 'Hola <strong>' + escapeHtmlBday(text(p.me).split(' ')[0]) + '</strong>,', [
-        'Tu partido' + (proposal.fecha ? ' de la <strong>Fecha ' + proposal.fecha + '</strong>' : '') + ' contra <strong>' + escapeHtmlBday(p.rival) + '</strong> quedó agendado y la cancha reservada:',
-        '<span style="display:block;padding:14px;border-radius:12px;background:#fef3c7;color:#78350f;font-size:17px;font-weight:bold;text-align:center;">📅 ' + escapeHtmlBday(when) + '</span>',
+    sendLeagueMail_(p.to, '✅ Liga confirmada: ' + proposal.fromNombre + ' vs ' + proposal.toNombre + ' · ' + when,
+      leagueEmailHtml_('¡Partido confirmado!', 'Hola <strong>' + escapeHtmlBday_(text_(p.me).split(' ')[0]) + '</strong>,', [
+        'Tu partido' + (proposal.fecha ? ' de la <strong>Fecha ' + proposal.fecha + '</strong>' : '') + ' contra <strong>' + escapeHtmlBday_(p.rival) + '</strong> quedó agendado y la cancha reservada:',
+        '<span style="display:block;padding:14px;border-radius:12px;background:#fef3c7;color:#78350f;font-size:17px;font-weight:bold;text-align:center;">📅 ' + escapeHtmlBday_(when) + '</span>',
         'Lleven pelotas en buen estado. Al terminar, registren el resultado en la página de la liga.'
-      ], leagueButton(LEAGUE_SITE_URL + 'liga.html', 'Ver mi liga', true)));
+      ], leagueButton_(LEAGUE_SITE_URL + 'liga.html', 'Ver mi liga', true)));
   });
 
   return { ok: true, challenge: mirror, calendar: invite };
@@ -6342,51 +5887,51 @@ function leagueAcceptProposal(data) {
  * data: { idToken, playerA: {id, nombre, email}, playerB, date, slot,
  *         courtId, genero, temporada, ligaFecha }
  */
-function leagueAdminSchedule(data) {
-  if (!isLeagueAdminRequest(data && data.idToken)) return { ok: false, msg: 'Solo la comisión organizadora puede agendar partidos de otros.' };
-  const adminEmail = verifyGoogleIdToken(data.idToken);
-  const ref = function(p) { return { id: text(p && p.id), nombre: text(p && p.nombre), email: text(p && p.email).toLowerCase() }; };
+function leagueAdminSchedule_(data) {
+  if (!isLeagueAdminRequest_(data && data.idToken)) return { ok: false, msg: 'Solo la comisión organizadora puede agendar partidos de otros.' };
+  const adminEmail = verifyGoogleIdToken_(data.idToken);
+  const ref = function(p) { return { id: text_(p && p.id), nombre: text_(p && p.nombre), email: text_(p && p.email).toLowerCase() }; };
   const A = ref(data.playerA), B = ref(data.playerB);
-  if (!A.email || !B.email || isSamePlayerReference(A, B)) return { ok: false, msg: 'Jugadores no válidos.' };
-  const dateStr = text(data.date), slot = text(data.slot), courtId = text(data.courtId) || 'otro';
+  if (!A.email || !B.email || isSamePlayerReference_(A, B)) return { ok: false, msg: 'Jugadores no válidos.' };
+  const dateStr = text_(data.date), slot = text_(data.slot), courtId = text_(data.courtId) || 'otro';
   const isElsewhere = courtId === 'otro';
   if (!/^\d{4}-\d{2}-\d{2}$/.test(dateStr) || !/^\d{1,2}:\d{2}$/.test(slot) || (!isElsewhere && !CONFIG.CALENDARS[courtId])) {
     return { ok: false, msg: 'Fecha, hora o cancha no válida.' };
   }
-  if (makeLocalDate(dateStr, slot).getTime() <= Date.now()) return { ok: false, msg: 'Ese horario ya pasó.' };
+  if (makeLocalDate_(dateStr, slot).getTime() <= Date.now()) return { ok: false, msg: 'Ese horario ya pasó.' };
 
   const lock = LockService.getScriptLock();
   lock.waitLock(15000);
   try {
-    const bookingId = isElsewhere ? '' : bookingDocumentId(courtId, dateStr, slot);
+    const bookingId = isElsewhere ? '' : bookingDocumentId_(courtId, dateStr, slot);
     if (!isElsewhere) {
-      const free = getAvailableSlots(dateStr, data.idToken, courtId);
+      const free = getAvailableSlots_(dateStr, data.idToken, courtId);
       const busyLabels = (free && free.busyLabels && free.busyLabels[courtId]) || {};
       const isFreeOrClass = free.ok && ((Array.isArray(free.courts[courtId]) && free.courts[courtId].indexOf(slot) >= 0) || busyLabels[slot] === 'Clases UCTenis');
       if (!isFreeOrClass) {
         return { ok: false, msg: 'Ese horario ya no está libre. Elige otro.', slotTaken: true };
       }
-      const current = getBookingDocument(bookingId, data.idToken);
+      const current = getBookingDocument_(bookingId, data.idToken);
       if (!current.ok) return { ok: false, msg: current.msg || 'No se pudo comprobar la reserva.' };
-      if (current.booking && isActiveBookingStatus(current.booking.status)) {
+      if (current.booking && isActiveBookingStatus_(current.booking.status)) {
         return { ok: false, msg: 'Ese horario acaba de ser reservado. Elige otro.', slotTaken: true };
       }
     }
 
     // Invitación o partido agendado que ya existía entre ambos.
-    const sheet = getChallengesSheet();
+    const sheet = getChallengesSheet_();
     const values = sheet.getDataRange().getValues();
     let existing = null;
     for (let i = 1; i < values.length; i++) {
-      const c = challengeFromRow(values[i]);
-      if (!c.id || text(c.tipo) !== 'liga' || ['pendiente', 'aceptado'].indexOf(c.status) < 0) continue;
-      const involves = (challengePlayerMatchesRole(c, 'retador', A) && challengePlayerMatchesRole(c, 'retado', B)) ||
-        (challengePlayerMatchesRole(c, 'retador', B) && challengePlayerMatchesRole(c, 'retado', A));
+      const c = challengeFromRow_(values[i]);
+      if (!c.id || text_(c.tipo) !== 'liga' || ['pendiente', 'aceptado'].indexOf(c.status) < 0) continue;
+      const involves = (challengePlayerMatchesRole_(c, 'retador', A) && challengePlayerMatchesRole_(c, 'retado', B)) ||
+        (challengePlayerMatchesRole_(c, 'retador', B) && challengePlayerMatchesRole_(c, 'retado', A));
       if (involves) { existing = { rowNumber: i + 1, challenge: c }; break; }
     }
 
     const now = new Date().toISOString();
-    const courtName = getCourtName(courtId);
+    const courtName = getCourtName_(courtId);
     let booking = null;
     if (!isElsewhere) {
       booking = {
@@ -6399,10 +5944,10 @@ function leagueAdminSchedule(data) {
         matchTitle: '[' + courtName + '] Partido de liga UCTenis: ' + A.nombre + ' vs ' + B.nombre,
         createdAt: now, updatedAt: now, createdBy: adminEmail
       };
-      const reserved = saveBookingDocument(booking, data.idToken);
+      const reserved = saveBookingDocument_(booking, data.idToken);
       if (!reserved.ok) return { ok: false, msg: 'No se pudo reservar la cancha. ' + reserved.msg };
       try {
-        const event = createBookingCalendarEvent(booking);
+        const event = createBookingCalendarEvent_(booking);
         booking.calendarEventId = event.getId();
         booking.status = 'confirmed';
         booking.calendarSyncedAt = new Date().toISOString();
@@ -6418,35 +5963,35 @@ function leagueAdminSchedule(data) {
     if (existing) {
       const old = existing.challenge;
       if (old.bookingId && old.bookingId !== bookingId) {
-        try { releaseChallengeBooking(old.bookingId, old.courtId); } catch (e) { console.warn('Liberar cancha anterior del partido de liga:', e.message); }
+        try { releaseChallengeBooking_(old.bookingId, old.courtId); } catch (e) { console.warn('Liberar cancha anterior del partido de liga:', e.message); }
       }
-      setChallengeRowPatch(sheet, existing.rowNumber, { status: 'aceptado', actualizado: now });
+      setChallengeRowPatch_(sheet, existing.rowNumber, { status: 'aceptado', actualizado: now });
       sheet.getRange(existing.rowNumber, 9, 1, 2).setValues([[dateStr, courtName]]);
       sheet.getRange(existing.rowNumber, 16, 1, 2).setValues([[slot, courtId]]);
       sheet.getRange(existing.rowNumber, 19).setValue(bookingId);
       challenge = Object.assign({}, old, patch);
     } else {
-      challenge = normalizeChallengeCompletion(Object.assign({
+      challenge = normalizeChallengeCompletion_(Object.assign({
         id: 'chal-' + Date.now(),
         retadorId: A.id, retadorNombre: A.nombre, retadorEmail: A.email,
         retadoId: B.id, retadoNombre: B.nombre, retadoEmail: B.email,
-        genero: text(data.genero), marcador: '', ganadorId: '', creado: now,
+        genero: text_(data.genero), marcador: '', ganadorId: '', creado: now,
         eventId: '', tipo: 'liga', fechaResultado: '', resultadoIngresadoPor: '', resultadoIngresadoPorEmail: '',
         fechaConfirmacion: '', confirmadoPor: '', resultadoReclamado: false, reclamoResultado: '',
         fechaReclamo: '', reclamadoPor: '', rankingAplicado: ''
       }, patch));
-      sheet.appendRow(challengeToRow(challenge));
+      sheet.appendRow(challengeToRow_(challenge));
     }
     if (booking) {
       booking.challengeId = challenge.id;
       booking.updatedAt = new Date().toISOString();
-      saveBookingDocument(booking, data.idToken);
+      saveBookingDocument_(booking, data.idToken);
     } else {
       try {
-        createChallengeCalendarInvite({
+        createChallengeCalendarInvite_({
           challengeId: challenge.id, retadorNombre: A.nombre, retadorEmail: A.email,
           retadoNombre: B.nombre, retadoEmail: B.email, fecha: dateStr,
-          fechaLabel: leagueOptionLabel({ date: dateStr, slot: slot, courtId: courtId }),
+          fechaLabel: leagueOptionLabel_({ date: dateStr, slot: slot, courtId: courtId }),
           slot: slot, cancha: courtName, courtId: courtId, bookingId: '', tipo: 'liga'
         });
       } catch (e) { console.warn('Invitación Calendar fuera del club:', e.message); }
@@ -6454,19 +5999,19 @@ function leagueAdminSchedule(data) {
 
     // Las propuestas de horario pendientes entre ambos quedan sin efecto.
     try {
-      listPendingLeagueProposals(A.email).forEach(function(p) {
+      listPendingLeagueProposals_(A.email).forEach(function(p) {
         if ((p.fromEmail === A.email && p.toEmail === B.email) || (p.fromEmail === B.email && p.toEmail === A.email)) {
           p.status = 'reemplazada';
           p.respondedAt = now;
-          saveLeagueProposal(p);
+          saveLeagueProposal_(p);
         }
       });
     } catch (e) { console.warn('No se pudieron cerrar las propuestas pendientes:', e.message); }
 
     const fechaNum = Number(data.ligaFecha) || 0;
-    const mirror = mirrorLeagueChallenge(challenge, {
+    const mirror = mirrorLeagueChallenge_(challenge, {
       courtLabel: courtName,
-      ligaTemporada: text(data.temporada),
+      ligaTemporada: text_(data.temporada),
       ligaFecha: fechaNum,
       agendadoPor: adminEmail
     });
@@ -6474,32 +6019,32 @@ function leagueAdminSchedule(data) {
     // Correo de confirmación con la hora a cada jugador (y copia a quien
     // agendó). Si se cambió la hora de un partido ya agendado, se dice cuál
     // era la anterior para que nadie llegue al horario viejo.
-    const when = leagueOptionLabel({ date: dateStr, slot: slot, courtId: courtId });
+    const when = leagueOptionLabel_({ date: dateStr, slot: slot, courtId: courtId });
     const old = existing && existing.challenge;
     const previous = old && old.fecha && old.slot && (old.fecha !== dateStr || old.slot !== slot || old.courtId !== courtId)
-      ? leagueOptionLabel({ date: old.fecha, slot: old.slot, courtId: old.courtId || courtId }) : '';
-    const whenBox = '<span style="display:block;padding:14px;border-radius:12px;background:#fef3c7;color:#78350f;font-size:17px;font-weight:bold;text-align:center;">📅 ' + escapeHtmlBday(when) + '</span>';
+      ? leagueOptionLabel_({ date: old.fecha, slot: old.slot, courtId: old.courtId || courtId }) : '';
+    const whenBox = '<span style="display:block;padding:14px;border-radius:12px;background:#fef3c7;color:#78350f;font-size:17px;font-weight:bold;text-align:center;">📅 ' + escapeHtmlBday_(when) + '</span>';
     const emails = { sent: [], failed: [] };
     [{ me: A, rival: B }, { me: B, rival: A }].forEach(function(p) {
-      const ok = sendLeagueMail(p.me.email,
+      const ok = sendLeagueMail_(p.me.email,
         (previous ? '🔁 Liga: cambió la hora de tu partido vs ' : '📅 Liga: partido confirmado vs ') + p.rival.nombre + ' · ' + when,
-        leagueEmailHtml(previous ? 'Cambió la hora de tu partido' : 'Tu partido quedó agendado', 'Hola <strong>' + escapeHtmlBday(text(p.me.nombre).split(' ')[0]) + '</strong>,', [
-          'La comisión organizadora ' + (previous ? 'reagendó' : 'agendó') + ' tu partido' + (fechaNum ? ' de la <strong>Fecha ' + fechaNum + '</strong>' : '') + ' contra <strong>' + escapeHtmlBday(p.rival.nombre) + '</strong>. La cancha ya está reservada y el partido queda <strong>confirmado</strong>:',
+        leagueEmailHtml_(previous ? 'Cambió la hora de tu partido' : 'Tu partido quedó agendado', 'Hola <strong>' + escapeHtmlBday_(text_(p.me.nombre).split(' ')[0]) + '</strong>,', [
+          'La comisión organizadora ' + (previous ? 'reagendó' : 'agendó') + ' tu partido' + (fechaNum ? ' de la <strong>Fecha ' + fechaNum + '</strong>' : '') + ' contra <strong>' + escapeHtmlBday_(p.rival.nombre) + '</strong>. La cancha ya está reservada y el partido queda <strong>confirmado</strong>:',
           whenBox,
-          previous ? 'La hora anterior (<s>' + escapeHtmlBday(previous) + '</s>) quedó liberada.' : '',
+          previous ? 'La hora anterior (<s>' + escapeHtmlBday_(previous) + '</s>) quedó liberada.' : '',
           'También te llega la invitación de Google Calendar y un recordatorio el día antes. Si no puedes a esa hora, avísale a la comisión cuanto antes. Al terminar, anoten el resultado en la página de la liga.'
-        ].filter(Boolean), leagueButton(LEAGUE_SITE_URL + 'liga.html', 'Ver mi liga', true)));
+        ].filter(Boolean), leagueButton_(LEAGUE_SITE_URL + 'liga.html', 'Ver mi liga', true)));
       (ok ? emails.sent : emails.failed).push(p.me.email);
     });
     if (adminEmail && adminEmail !== A.email && adminEmail !== B.email) {
-      sendLeagueMail(adminEmail, '✅ Agendaste ' + A.nombre + ' vs ' + B.nombre + ' · ' + when,
-        leagueEmailHtml('Partido agendado', '', [
-          'Quedó agendado el partido de liga <strong>' + escapeHtmlBday(A.nombre) + ' vs ' + escapeHtmlBday(B.nombre) + '</strong>' + (fechaNum ? ' (Fecha ' + fechaNum + ')' : '') + ':',
+      sendLeagueMail_(adminEmail, '✅ Agendaste ' + A.nombre + ' vs ' + B.nombre + ' · ' + when,
+        leagueEmailHtml_('Partido agendado', '', [
+          'Quedó agendado el partido de liga <strong>' + escapeHtmlBday_(A.nombre) + ' vs ' + escapeHtmlBday_(B.nombre) + '</strong>' + (fechaNum ? ' (Fecha ' + fechaNum + ')' : '') + ':',
           whenBox,
           emails.failed.length
-            ? '⚠️ No se pudo enviar el correo a: ' + escapeHtmlBday(emails.failed.join(', ')) + '. Avísales por otra vía.'
+            ? '⚠️ No se pudo enviar el correo a: ' + escapeHtmlBday_(emails.failed.join(', ')) + '. Avísales por otra vía.'
             : 'Ambos jugadores recibieron el correo de confirmación con la hora.'
-        ], leagueButton(LEAGUE_SITE_URL + 'liga.html', 'Ver el fixture', true)));
+        ], leagueButton_(LEAGUE_SITE_URL + 'liga.html', 'Ver el fixture', true)));
     }
 
     return { ok: true, challenge: mirror, calendarPending: Boolean(booking && booking.status !== 'confirmed'), emails: emails, rescheduled: Boolean(previous) };
@@ -6516,36 +6061,36 @@ function leagueAdminSchedule(data) {
  * por correo a los jugadores.
  * data: { idToken, bookingId, motivo }
  */
-function adminCancelBooking(data) {
-  const adminEmail = verifyGoogleIdToken(data && data.idToken);
+function adminCancelBooking_(data) {
+  const adminEmail = verifyGoogleIdToken_(data && data.idToken);
   if (!adminEmail) return { ok: false, msg: 'Tu sesión de Google venció. Vuelve a ingresar.' };
-  const bookingId = text(data.bookingId);
+  const bookingId = text_(data.bookingId);
   if (!bookingId) return { ok: false, msg: 'Falta la reserva a cancelar.' };
-  const motivo = text(data.motivo).substring(0, 200);
+  const motivo = text_(data.motivo).substring(0, 200);
 
   const lock = LockService.getScriptLock();
   lock.waitLock(15000);
   try {
-    const stored = getBookingDocument(bookingId, data.idToken);
+    const stored = getBookingDocument_(bookingId, data.idToken);
     if (!stored.ok) return { ok: false, msg: stored.msg || 'No se pudo leer la reserva.' };
     if (!stored.booking) return { ok: false, msg: 'La reserva ya no existe.' };
     const booking = stored.booking;
-    if (!isActiveBookingStatus(booking.status)) return { ok: false, msg: 'Esa reserva ya estaba cancelada.' };
+    if (!isActiveBookingStatus_(booking.status)) return { ok: false, msg: 'Esa reserva ya estaba cancelada.' };
 
     // Partido asociado a la reserva (desafío, amistoso o liga).
-    const sheet = getChallengesSheet();
+    const sheet = getChallengesSheet_();
     const values = sheet.getDataRange().getValues();
     let linked = null;
     for (let i = 1; i < values.length; i++) {
-      const c = challengeFromRow(values[i]);
+      const c = challengeFromRow_(values[i]);
       if (!c.id) continue;
-      if ((booking.challengeId && c.id === text(booking.challengeId)) || (c.bookingId && c.bookingId === bookingId)) {
+      if ((booking.challengeId && c.id === text_(booking.challengeId)) || (c.bookingId && c.bookingId === bookingId)) {
         linked = { rowNumber: i + 1, challenge: c };
         if (['pendiente', 'aceptado'].indexOf(c.status) >= 0) break;
       }
     }
-    const isLeague = text(booking.matchType) === 'liga' || Boolean(linked && text(linked.challenge.tipo) === 'liga');
-    if (!isAdminRequest(data) && !(isLeague && isLeagueAdminRequest(data.idToken))) {
+    const isLeague = text_(booking.matchType) === 'liga' || Boolean(linked && text_(linked.challenge.tipo) === 'liga');
+    if (!isAdminRequest_(data) && !(isLeague && isLeagueAdminRequest_(data.idToken))) {
       return { ok: false, msg: 'No tienes permiso para cancelar esta reserva.' };
     }
     if (booking.tournamentId) {
@@ -6559,13 +6104,13 @@ function adminCancelBooking(data) {
     booking.cancelReason = motivo;
     booking.updatedAt = now;
     booking.calendarCleanupPending = Boolean(booking.calendarEventId);
-    const cancelled = saveBookingDocument(booking, data.idToken);
+    const cancelled = saveBookingDocument_(booking, data.idToken);
     if (!cancelled.ok) return { ok: false, msg: 'No se pudo liberar la reserva. ' + cancelled.msg };
     try {
-      const event = findCalendarEventForBooking(booking);
+      const event = findCalendarEventForBooking_(booking);
       if (event) event.deleteEvent();
       booking.calendarCleanupPending = false;
-      saveBookingDocument(booking, data.idToken);
+      saveBookingDocument_(booking, data.idToken);
     } catch (e) {
       // Queda calendarCleanupPending: el trigger de sincronización lo borra.
       console.warn('adminCancelBooking: no se pudo borrar la cita de Calendar:', e.message);
@@ -6576,36 +6121,36 @@ function adminCancelBooking(data) {
     let challenge = null;
     if (linked && ['pendiente', 'aceptado'].indexOf(linked.challenge.status) >= 0) {
       challenge = linked.challenge;
-      setChallengeRowPatch(sheet, linked.rowNumber, { status: 'eliminado', actualizado: now });
+      setChallengeRowPatch_(sheet, linked.rowNumber, { status: 'eliminado', actualizado: now });
       challenge.status = 'eliminado';
       challenge.actualizado = now;
-      updateChallengeInFirebase(challenge.id, { status: 'eliminado', actualizado: now });
+      updateChallengeInFirebase_(challenge.id, { status: 'eliminado', actualizado: now });
     }
 
     // Aviso a los afectados.
-    const when = leagueOptionLabel({ date: booking.date, slot: booking.slot, courtId: booking.courtId });
+    const when = leagueOptionLabel_({ date: booking.date, slot: booking.slot, courtId: booking.courtId });
     const recipients = [];
     [booking.email].concat(Array.isArray(booking.guestEmails) ? booking.guestEmails : [])
       .concat(challenge ? [challenge.retadorEmail, challenge.retadoEmail] : [])
       .forEach(function(email) {
-        const e = text(email).toLowerCase();
+        const e = text_(email).toLowerCase();
         if (e && /@/.test(e) && recipients.indexOf(e) < 0) recipients.push(e);
       });
     const what = challenge
-      ? (isLeague ? 'tu partido de liga ' : 'tu partido ') + escapeHtmlBday(challenge.retadorNombre) + ' vs ' + escapeHtmlBday(challenge.retadoNombre)
+      ? (isLeague ? 'tu partido de liga ' : 'tu partido ') + escapeHtmlBday_(challenge.retadorNombre) + ' vs ' + escapeHtmlBday_(challenge.retadoNombre)
       : 'tu reserva de cancha';
     recipients.forEach(function(email) {
-      sendLeagueMail(email, '❌ UCTenis: se canceló ' + (challenge ? 'tu partido' : 'tu reserva') + ' del ' + when,
-        leagueEmailHtml('Hora cancelada por la administración', '', [
+      sendLeagueMail_(email, '❌ UCTenis: se canceló ' + (challenge ? 'tu partido' : 'tu reserva') + ' del ' + when,
+        leagueEmailHtml_('Hora cancelada por la administración', '', [
           'La administración del club canceló ' + what + ':',
-          '<span style="display:block;padding:14px;border-radius:12px;background:#fee2e2;color:#7f1d1d;font-size:17px;font-weight:bold;text-align:center;">' + escapeHtmlBday(when) + '</span>',
-          motivo ? 'Motivo: <strong>' + escapeHtmlBday(motivo) + '</strong>' : '',
+          '<span style="display:block;padding:14px;border-radius:12px;background:#fee2e2;color:#7f1d1d;font-size:17px;font-weight:bold;text-align:center;">' + escapeHtmlBday_(when) + '</span>',
+          motivo ? 'Motivo: <strong>' + escapeHtmlBday_(motivo) + '</strong>' : '',
           isLeague ? 'Coordinen otra hora dentro del plazo de la fecha.' : 'Puedes reservar otro horario en la página de reservas.'
-        ].filter(Boolean), leagueButton(LEAGUE_SITE_URL + (isLeague ? 'liga.html' : 'reservas.html'), isLeague ? 'Ver la liga' : 'Reservar otra hora', true),
+        ].filter(Boolean), leagueButton_(LEAGUE_SITE_URL + (isLeague ? 'liga.html' : 'reservas.html'), isLeague ? 'Ver la liga' : 'Reservar otra hora', true),
         'Administración · UCTenis Club', isLeague ? '' : 'UCTenis Club'));
     });
 
-    return { ok: true, booking: publicBooking(booking), challenge: challenge ? publicChallenge(challenge) : null, notified: recipients.length };
+    return { ok: true, booking: publicBooking_(booking), challenge: challenge ? publicChallenge_(challenge) : null, notified: recipients.length };
   } finally {
     lock.releaseLock();
   }
@@ -6613,17 +6158,17 @@ function adminCancelBooking(data) {
 
 /** Espejo en Firestore de un partido de liga (lo que leen la página de la
  * liga y la portada). Devuelve el registro público con los correos. */
-function mirrorLeagueChallenge(challenge, extra) {
-  const mirror = publicChallenge(challenge);
+function mirrorLeagueChallenge_(challenge, extra) {
+  const mirror = publicChallenge_(challenge);
   mirror.retadorEmail = challenge.retadorEmail;
   mirror.retadoEmail = challenge.retadoEmail;
   Object.keys(extra || {}).forEach(function(k) { mirror[k] = extra[k]; });
   try {
     const fields = {};
-    Object.keys(mirror).forEach(function(k) { fields[k] = jsToFirestoreValue(mirror[k]); });
+    Object.keys(mirror).forEach(function(k) { fields[k] = jsToFirestoreValue_(mirror[k]); });
     UrlFetchApp.fetch('https://firestore.googleapis.com/v1/projects/' + encodeURIComponent(CONFIG.FIREBASE_PROJECT_ID)
       + '/databases/(default)/documents/ranking_challenges/' + encodeURIComponent(challenge.id)
-      + '?key=' + encodeURIComponent(CONFIG.FIREBASE_API_KEY), bookingFetchOptions('patch', { fields: fields }));
+      + '?key=' + encodeURIComponent(CONFIG.FIREBASE_API_KEY), bookingFetchOptions_('patch', { fields: fields }));
   } catch (e) { console.warn('Espejo Firestore del partido de liga:', e.message); }
   return mirror;
 }
@@ -6634,7 +6179,7 @@ function mirrorLeagueChallenge(challenge, extra) {
  * Con `inconcluso` (se acabó la hora antes de terminar) el último set puede
  * quedar a medias y gana quien lleve más sets; si van igualados, quien
  * lleve más games. Mantener igual a checkResultSets() de liga-page.js. */
-function validateLeagueSets(sets, inconcluso) {
+function validateLeagueSets_(sets, inconcluso) {
   if (!Array.isArray(sets) || sets.length < (inconcluso ? 1 : 2) || sets.length > 3) {
     return { ok: false, msg: inconcluso ? 'Anota al menos el primer set.' : 'Anota 2 o 3 sets.' };
   }
@@ -6676,48 +6221,48 @@ function validateLeagueSets(sets, inconcluso) {
  * data: { idToken, playerA: {id, nombre, email}, playerB, sets: [{a, b}],
  *         inconcluso, fecha (día jugado), genero, temporada, temporadaInicio, ligaFecha }
  */
-function leagueRecordResult(data) {
-  const email = verifyGoogleIdToken(data && data.idToken);
+function leagueRecordResult_(data) {
+  const email = verifyGoogleIdToken_(data && data.idToken);
   if (!email) return { ok: false, msg: 'Tu sesión de Google venció. Vuelve a ingresar.' };
-  const ref = function(p) { return { id: text(p && p.id), nombre: text(p && p.nombre), email: text(p && p.email).toLowerCase() }; };
+  const ref = function(p) { return { id: text_(p && p.id), nombre: text_(p && p.nombre), email: text_(p && p.email).toLowerCase() }; };
   const A = ref(data.playerA), B = ref(data.playerB);
-  if ((!A.id && !A.email) || (!B.id && !B.email) || isSamePlayerReference(A, B)) return { ok: false, msg: 'Jugadores no válidos.' };
+  if ((!A.id && !A.email) || (!B.id && !B.email) || isSamePlayerReference_(A, B)) return { ok: false, msg: 'Jugadores no válidos.' };
   const isPlayer = email === A.email || email === B.email;
   // Un admin que juega el partido lo anota como cualquier jugador.
-  const byCommission = !isPlayer && isLeagueAdminRequest(data.idToken);
+  const byCommission = !isPlayer && isLeagueAdminRequest_(data.idToken);
   if (!isPlayer && !byCommission) return { ok: false, msg: 'Solo los jugadores del partido o la comisión pueden anotar este resultado.' };
 
   const sets = (Array.isArray(data.sets) ? data.sets : []).map(function(set) { return { a: Number(set && set.a), b: Number(set && set.b) }; });
-  const check = validateLeagueSets(sets, data.inconcluso === true || data.inconcluso === 'true');
+  const check = validateLeagueSets_(sets, data.inconcluso === true || data.inconcluso === 'true');
   if (!check.ok) return check;
   const inconcluso = check.inconcluso === true;
-  const fecha = text(data.fecha);
+  const fecha = text_(data.fecha);
   const today = Utilities.formatDate(new Date(), 'America/Santiago', 'yyyy-MM-dd');
   if (!/^\d{4}-\d{2}-\d{2}$/.test(fecha)) return { ok: false, msg: 'Indica el día en que jugaron.' };
   if (fecha > today) return { ok: false, msg: 'El día del partido no puede ser futuro.' };
-  const temporadaInicio = text(data.temporadaInicio);
+  const temporadaInicio = text_(data.temporadaInicio);
 
   const lock = LockService.getScriptLock();
   lock.waitLock(15000);
   try {
-    const sheet = getChallengesSheet();
+    const sheet = getChallengesSheet_();
     const values = sheet.getDataRange().getValues();
     let existing = null;
     for (let i = 1; i < values.length; i++) {
-      const c = challengeFromRow(values[i]);
-      if (!c.id || text(c.tipo) !== 'liga') continue;
+      const c = challengeFromRow_(values[i]);
+      if (!c.id || text_(c.tipo) !== 'liga') continue;
       if (['eliminado', 'rechazado', 'vencido'].indexOf(c.status) >= 0) continue;
-      const involves = (challengePlayerMatchesRole(c, 'retador', A) && challengePlayerMatchesRole(c, 'retado', B)) ||
-        (challengePlayerMatchesRole(c, 'retador', B) && challengePlayerMatchesRole(c, 'retado', A));
+      const involves = (challengePlayerMatchesRole_(c, 'retador', A) && challengePlayerMatchesRole_(c, 'retado', B)) ||
+        (challengePlayerMatchesRole_(c, 'retador', B) && challengePlayerMatchesRole_(c, 'retado', A));
       if (!involves) continue;
       if (c.status === 'pendiente' || c.status === 'aceptado') { existing = { rowNumber: i + 1, challenge: c }; continue; }
-      if (c.status === 'resultado_pendiente' || !temporadaInicio || text(c.fecha || c.fechaResultado) >= temporadaInicio) {
+      if (c.status === 'resultado_pendiente' || !temporadaInicio || text_(c.fecha || c.fechaResultado) >= temporadaInicio) {
         return { ok: false, msg: 'Este partido ya tiene un resultado anotado. Si no es correcto, reclámalo desde Ranking › Mis desafíos.' };
       }
     }
 
     // El marcador se guarda desde la óptica del retador.
-    const flip = Boolean(existing && challengePlayerMatchesRole(existing.challenge, 'retador', B));
+    const flip = Boolean(existing && challengePlayerMatchesRole_(existing.challenge, 'retador', B));
     const retador = flip ? B : A, retado = flip ? A : B;
     // Un partido inconcluso lo dice en el propio marcador, para que se note
     // en todas partes (Ranking, correos, planilla).
@@ -6743,26 +6288,26 @@ function leagueRecordResult(data) {
 
     let challenge;
     if (existing) {
-      setChallengeRowPatch(sheet, existing.rowNumber, result);
+      setChallengeRowPatch_(sheet, existing.rowNumber, result);
       sheet.getRange(existing.rowNumber, 9).setValue(fecha);
       challenge = Object.assign({}, existing.challenge, result, { fecha: fecha });
       // Jugaron antes de la hora reservada: se libera esa cancha.
-      if (challenge.bookingId && text(existing.challenge.fecha) > today) {
-        try { releaseChallengeBooking(challenge.bookingId, challenge.courtId); } catch (e) { console.warn('Liberar cancha del partido de liga:', e.message); }
+      if (challenge.bookingId && text_(existing.challenge.fecha) > today) {
+        try { releaseChallengeBooking_(challenge.bookingId, challenge.courtId); } catch (e) { console.warn('Liberar cancha del partido de liga:', e.message); }
       }
     } else {
       challenge = Object.assign({
         id: 'chal-' + Date.now(),
         retadorId: retador.id, retadorNombre: retador.nombre, retadorEmail: retador.email,
         retadoId: retado.id, retadoNombre: retado.nombre, retadoEmail: retado.email,
-        genero: text(data.genero), fecha: fecha, cancha: '', creado: now,
+        genero: text_(data.genero), fecha: fecha, cancha: '', creado: now,
         slot: '', courtId: '', eventId: '', bookingId: '', rankingAplicado: ''
       }, result);
-      sheet.appendRow(challengeToRow(challenge));
+      sheet.appendRow(challengeToRow_(challenge));
     }
 
-    const mirror = mirrorLeagueChallenge(challenge, {
-      ligaTemporada: text(data.temporada),
+    const mirror = mirrorLeagueChallenge_(challenge, {
+      ligaTemporada: text_(data.temporada),
       ligaFecha: Number(data.ligaFecha) || 0,
       inconcluso: inconcluso,
       resultadoIngresadoPorNombre: byCommission ? 'Comisión organizadora' : (email === A.email ? A.nombre : B.nombre)
@@ -6771,7 +6316,7 @@ function leagueRecordResult(data) {
     // Aviso a ambos jugadores, con el marcador desde la óptica del ganador.
     const winnerScore = sets.map(function(set) { return check.winner === 'a' ? set.a + '-' + set.b : set.b + '-' + set.a; }).join(', ');
     const scoreBox = '<span style="display:block;padding:14px;border-radius:12px;background:#fef3c7;color:#78350f;font-size:17px;font-weight:bold;text-align:center;">🏆 ' +
-      escapeHtmlBday(winner.nombre) + ' · ' + escapeHtmlBday(winnerScore) + (inconcluso ? ' (inconcluso)' : '') + '</span>';
+      escapeHtmlBday_(winner.nombre) + ' · ' + escapeHtmlBday_(winnerScore) + (inconcluso ? ' (inconcluso)' : '') + '</span>';
     const unfinishedNote = inconcluso
       ? 'El partido quedó <strong>inconcluso</strong>: gana quien iba adelante ' + (check.byGames ? 'en games (estaban igualados en sets)' : 'en sets') + ' y suma como un partido normal.'
       : '';
@@ -6781,16 +6326,16 @@ function leagueRecordResult(data) {
       const next = byCommission
         ? 'Lo anotó la comisión organizadora y ya suma en la tabla de la liga.'
         : reportedByMe
-          ? escapeHtmlBday(p.rival.nombre.split(' ')[0]) + ' tiene 24 horas para confirmarlo; si no responde, se confirma solo.'
+          ? escapeHtmlBday_(p.rival.nombre.split(' ')[0]) + ' tiene 24 horas para confirmarlo; si no responde, se confirma solo.'
           : 'Si está bien, no tienes que hacer nada: se confirma solo en 24 horas (o confírmalo ya en Ranking › Mis desafíos). Si <strong>no</strong> es correcto, reclámalo ahí mismo dentro de ese plazo.';
       const toLeague = byCommission || reportedByMe;
-      sendLeagueMail(p.me.email, '🎾 Liga: resultado ' + A.nombre + ' vs ' + B.nombre,
-        leagueEmailHtml(byCommission ? 'Resultado registrado' : 'Resultado anotado', 'Hola <strong>' + escapeHtmlBday(p.me.nombre.split(' ')[0]) + '</strong>,', [
-          'Se anotó el resultado de tu partido de liga contra <strong>' + escapeHtmlBday(p.rival.nombre) + '</strong>, jugado el ' + escapeHtmlBday(leagueDateLabel(fecha)) + ':',
+      sendLeagueMail_(p.me.email, '🎾 Liga: resultado ' + A.nombre + ' vs ' + B.nombre,
+        leagueEmailHtml_(byCommission ? 'Resultado registrado' : 'Resultado anotado', 'Hola <strong>' + escapeHtmlBday_(p.me.nombre.split(' ')[0]) + '</strong>,', [
+          'Se anotó el resultado de tu partido de liga contra <strong>' + escapeHtmlBday_(p.rival.nombre) + '</strong>, jugado el ' + escapeHtmlBday_(leagueDateLabel_(fecha)) + ':',
           scoreBox,
           unfinishedNote,
           next
-        ].filter(Boolean), leagueButton(LEAGUE_SITE_URL + (toLeague ? 'liga.html' : 'ranking.html#desafios'), toLeague ? 'Ver la liga' : 'Revisar resultado', true)));
+        ].filter(Boolean), leagueButton_(LEAGUE_SITE_URL + (toLeague ? 'liga.html' : 'ranking.html#desafios'), toLeague ? 'Ver la liga' : 'Revisar resultado', true)));
     });
 
     return { ok: true, challenge: mirror, pending: !byCommission };
@@ -6805,26 +6350,26 @@ function leagueRecordResult(data) {
  * ya quedó guardada en las fichas (liga-page.js); esto solo manda el correo.
  * data: { idToken, desde (n° de fecha), dias, motivo }
  */
-function leagueNotifyPostponement(data) {
-  if (!isLeagueAdminRequest(data && data.idToken)) return { ok: false, msg: 'Solo la comisión puede avisar una postergación.' };
+function leagueNotifyPostponement_(data) {
+  if (!isLeagueAdminRequest_(data && data.idToken)) return { ok: false, msg: 'Solo la comisión puede avisar una postergación.' };
   const L = typeof UCTennisLeague !== 'undefined' ? UCTennisLeague : null;
   if (!L) return { ok: false, msg: 'Falta liga.js en el backend.' };
   const desde = Number(data.desde), dias = Number(data.dias);
   if (!desde || !dias) return { ok: false, msg: 'Datos de la postergación no válidos.' };
   const season = L.getSeason();
-  const players = leagueAllPlayers();
+  const players = leagueAllPlayers_();
   const postponed = L.getRoundWindow(season, desde, L.getPostponements(players, season));
   const next = L.getRoundWindow(season, desde + 1, L.getPostponements(players, season));
-  const motivo = text(data.motivo);
+  const motivo = text_(data.motivo);
   let sent = 0;
   L.getEntrants(players, season).forEach(function(entrant) {
     if (!entrant.email || entrant.retirado || /@uctenis\.local$/.test(entrant.email)) return;
-    const ok = sendLeagueMail(entrant.email, '⛈️ Liga: se corre el calendario desde la Fecha ' + desde,
-      leagueEmailHtml('Cambio de calendario', 'Hola <strong>' + escapeHtmlBday(text(entrant.nombre).split(' ')[0]) + '</strong>,', [
-        'La comisión organizadora ' + (dias > 0 ? 'postergó' : 'adelantó') + ' <strong>' + Math.abs(dias) + ' días</strong> la <strong>Fecha ' + desde + '</strong> y todas las siguientes' + (motivo ? ' (' + escapeHtmlBday(motivo) + ')' : '') + '.',
-        '<span style="display:block;padding:14px;border-radius:12px;background:#fef3c7;color:#78350f;font-size:16px;font-weight:bold;text-align:center;">📅 Fecha ' + desde + ': del ' + leagueDateLabel(postponed.start) + ' al ' + leagueDateLabel(postponed.end) + '<br>Fecha ' + (desde + 1) + ': del ' + leagueDateLabel(next.start) + ' al ' + leagueDateLabel(next.end) + '</span>',
+    const ok = sendLeagueMail_(entrant.email, '⛈️ Liga: se corre el calendario desde la Fecha ' + desde,
+      leagueEmailHtml_('Cambio de calendario', 'Hola <strong>' + escapeHtmlBday_(text_(entrant.nombre).split(' ')[0]) + '</strong>,', [
+        'La comisión organizadora ' + (dias > 0 ? 'postergó' : 'adelantó') + ' <strong>' + Math.abs(dias) + ' días</strong> la <strong>Fecha ' + desde + '</strong> y todas las siguientes' + (motivo ? ' (' + escapeHtmlBday_(motivo) + ')' : '') + '.',
+        '<span style="display:block;padding:14px;border-radius:12px;background:#fef3c7;color:#78350f;font-size:16px;font-weight:bold;text-align:center;">📅 Fecha ' + desde + ': del ' + leagueDateLabel_(postponed.start) + ' al ' + leagueDateLabel_(postponed.end) + '<br>Fecha ' + (desde + 1) + ': del ' + leagueDateLabel_(next.start) + ' al ' + leagueDateLabel_(next.end) + '</span>',
         'Los partidos que ya jugaron o ya tienen día y cancha no cambian. Si tu partido estaba pendiente, ahora tienes más tiempo para jugarlo.'
-      ], leagueButton(LEAGUE_SITE_URL + 'liga.html#fixture', 'Ver el calendario', true)));
+      ], leagueButton_(LEAGUE_SITE_URL + 'liga.html#fixture', 'Ver el calendario', true)));
     if (ok) sent++;
   });
   return { ok: true, sent: sent };
@@ -6844,79 +6389,79 @@ const LEAGUE_RESULT_REMINDER_HOURS = 3;
 function sendLeagueResultReminders() {
   try { syncChallengesToFirestore(); } catch (e) { console.error('syncChallengesToFirestore:', e.message); }
   const nowMs = Date.now();
-  const sheet = getChallengesSheet();
+  const sheet = getChallengesSheet_();
   const values = sheet.getDataRange().getValues();
   let sent = 0;
   for (let i = 1; i < values.length; i++) {
-    const c = challengeFromRow(values[i]);
-    if (!c.id || text(c.tipo) !== 'liga' || c.status !== 'aceptado') continue;
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(text(c.fecha)) || !/^\d{1,2}:\d{2}$/.test(text(c.slot))) continue;
-    const dueMs = makeLocalDate(c.fecha, c.slot).getTime() + LEAGUE_RESULT_REMINDER_HOURS * 3600000;
+    const c = challengeFromRow_(values[i]);
+    if (!c.id || text_(c.tipo) !== 'liga' || c.status !== 'aceptado') continue;
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(text_(c.fecha)) || !/^\d{1,2}:\d{2}$/.test(text_(c.slot))) continue;
+    const dueMs = makeLocalDate_(c.fecha, c.slot).getTime() + LEAGUE_RESULT_REMINDER_HOURS * 3600000;
     if (nowMs < dueMs || nowMs > dueMs + 2 * 86400000) continue;
-    if (!leagueOnce('liga_anotar_' + c.id)) continue;
+    if (!leagueOnce_('liga_anotar_' + c.id)) continue;
     [{ email: c.retadorEmail, nombre: c.retadorNombre, rival: c.retadoNombre, rivalEmail: c.retadoEmail },
      { email: c.retadoEmail, nombre: c.retadoNombre, rival: c.retadorNombre, rivalEmail: c.retadorEmail }].forEach(function(p) {
       if (!p.email) return;
-      const link = LEAGUE_SITE_URL + 'liga.html?anotar=' + encodeURIComponent(text(p.rivalEmail).toLowerCase());
-      const ok = sendLeagueMail(p.email, '🎾 ¿Cómo les fue? Anota el resultado vs ' + p.rival,
-        leagueEmailHtml('¿Cómo les fue?', 'Hola <strong>' + escapeHtmlBday(text(p.nombre).split(' ')[0]) + '</strong>,', [
-          'Tu partido de liga contra <strong>' + escapeHtmlBday(p.rival) + '</strong> estaba agendado el ' + escapeHtmlBday(leagueDateLabel(c.fecha)) + ' a las ' + escapeHtmlBday(c.slot) + ' y todavía no tiene resultado.',
+      const link = LEAGUE_SITE_URL + 'liga.html?anotar=' + encodeURIComponent(text_(p.rivalEmail).toLowerCase());
+      const ok = sendLeagueMail_(p.email, '🎾 ¿Cómo les fue? Anota el resultado vs ' + p.rival,
+        leagueEmailHtml_('¿Cómo les fue?', 'Hola <strong>' + escapeHtmlBday_(text_(p.nombre).split(' ')[0]) + '</strong>,', [
+          'Tu partido de liga contra <strong>' + escapeHtmlBday_(p.rival) + '</strong> estaba agendado el ' + escapeHtmlBday_(leagueDateLabel_(c.fecha)) + ' a las ' + escapeHtmlBday_(c.slot) + ' y todavía no tiene resultado.',
           'Anótalo con el botón de abajo: escribes los games de cada set y listo. Basta con que lo haga <strong>uno de los dos</strong>; el otro lo confirma.',
           'Si no alcanzaron a jugar, reagenden dentro del plazo de la fecha.'
-        ], leagueButton(link, 'Anotar resultado', true)));
+        ], leagueButton_(link, 'Anotar resultado', true)));
       if (ok) sent++;
     });
   }
-  sent += sendLeagueConfirmReminders(values);
+  sent += sendLeagueConfirmReminders_(values);
   return { ok: true, sent: sent };
 }
 
 /** Correo al jugador que debe confirmar un resultado de liga anotado por su
  * rival. `byCommission` cambia el tono (lo pide la comisión a mano). */
-function sendLeagueConfirmReminder(c, byCommission) {
-  const reporter = text(c.resultadoIngresadoPorEmail).toLowerCase();
-  const reporterIsRetador = reporter && reporter === text(c.retadorEmail).toLowerCase();
+function sendLeagueConfirmReminder_(c, byCommission) {
+  const reporter = text_(c.resultadoIngresadoPorEmail).toLowerCase();
+  const reporterIsRetador = reporter && reporter === text_(c.retadorEmail).toLowerCase();
   const target = reporterIsRetador
     ? { email: c.retadoEmail, nombre: c.retadoNombre, rival: c.retadorNombre }
     : { email: c.retadorEmail, nombre: c.retadorNombre, rival: c.retadoNombre };
   if (!target.email) return { ok: false, msg: 'El jugador que debe confirmar no tiene correo registrado.' };
   const ageH = Math.max(0, Math.floor((Date.now() - new Date(c.fechaResultado || c.actualizado).getTime()) / 3600000));
   const leftH = Math.max(0, CHALLENGE_RESULT_CONFIRM_MS / 3600000 - ageH);
-  const winnerName = text(c.ganadorId) && (text(c.ganadorId) === text(c.retadorId) || text(c.ganadorId).toLowerCase() === text(c.retadorEmail).toLowerCase()) ? c.retadorNombre : c.retadoNombre;
-  const ok = sendLeagueMail(target.email, '🎾 Liga: confirma el resultado vs ' + target.rival,
-    leagueEmailHtml('Confirma tu resultado', 'Hola <strong>' + escapeHtmlBday(text(target.nombre).split(' ')[0]) + '</strong>,', [
-      (byCommission ? 'La comisión organizadora te recuerda que ' : '') + '<strong>' + escapeHtmlBday(target.rival) + '</strong> anotó el resultado de su partido de liga' + (c.fecha ? ' jugado el ' + escapeHtmlBday(leagueDateLabel(text(c.fecha))) : '') + ' y falta tu confirmación:',
-      '<span style="display:block;padding:14px;border-radius:12px;background:#fef3c7;color:#78350f;font-size:17px;font-weight:bold;text-align:center;">🏆 ' + escapeHtmlBday(winnerName) + ' · ' + escapeHtmlBday(text(c.marcador)) + '</span>',
+  const winnerName = text_(c.ganadorId) && (text_(c.ganadorId) === text_(c.retadorId) || text_(c.ganadorId).toLowerCase() === text_(c.retadorEmail).toLowerCase()) ? c.retadorNombre : c.retadoNombre;
+  const ok = sendLeagueMail_(target.email, '🎾 Liga: confirma el resultado vs ' + target.rival,
+    leagueEmailHtml_('Confirma tu resultado', 'Hola <strong>' + escapeHtmlBday_(text_(target.nombre).split(' ')[0]) + '</strong>,', [
+      (byCommission ? 'La comisión organizadora te recuerda que ' : '') + '<strong>' + escapeHtmlBday_(target.rival) + '</strong> anotó el resultado de su partido de liga' + (c.fecha ? ' jugado el ' + escapeHtmlBday_(leagueDateLabel_(text_(c.fecha))) : '') + ' y falta tu confirmación:',
+      '<span style="display:block;padding:14px;border-radius:12px;background:#fef3c7;color:#78350f;font-size:17px;font-weight:bold;text-align:center;">🏆 ' + escapeHtmlBday_(winnerName) + ' · ' + escapeHtmlBday_(text_(c.marcador)) + '</span>',
       'Si está bien, confírmalo con el botón de abajo (Ranking › Mis desafíos). Si <strong>no</strong> es correcto, reclámalo ahí mismo.' + (leftH > 0 ? ' Si no respondes, se confirma solo en unas ' + leftH + ' horas.' : '')
-    ], leagueButton(LEAGUE_SITE_URL + 'ranking.html#desafios', 'Revisar y confirmar', true)));
+    ], leagueButton_(LEAGUE_SITE_URL + 'ranking.html#desafios', 'Revisar y confirmar', true)));
   return ok ? { ok: true, to: target.nombre } : { ok: false, msg: 'No se pudo enviar el correo.' };
 }
 
 /** Comisión: pide al rival que confirme un resultado de liga pendiente.
  * data: { idToken, id } */
-function leagueRemindResult(data) {
-  if (!isLeagueAdminRequest(data && data.idToken)) return { ok: false, msg: 'Solo la comisión organizadora puede pedir confirmaciones.' };
-  const found = findChallengeRow(text(data.id));
+function leagueRemindResult_(data) {
+  if (!isLeagueAdminRequest_(data && data.idToken)) return { ok: false, msg: 'Solo la comisión organizadora puede pedir confirmaciones.' };
+  const found = findChallengeRow_(text_(data.id));
   if (!found) return { ok: false, msg: 'Partido no encontrado.' };
-  const c = challengeFromRow(found.sheet.getRange(found.rowNumber, 1, 1, 30).getValues()[0]);
-  if (text(c.tipo) !== 'liga') return { ok: false, msg: 'No es un partido de liga.' };
+  const c = challengeFromRow_(found.sheet.getRange(found.rowNumber, 1, 1, 30).getValues()[0]);
+  if (text_(c.tipo) !== 'liga') return { ok: false, msg: 'No es un partido de liga.' };
   if (c.status !== 'resultado_pendiente') return { ok: false, msg: 'Ese resultado ya no está esperando confirmación.' };
-  if (isChallengeResultDisputed(c)) return { ok: false, msg: 'El resultado está reclamado: resuélvelo desde el panel del Ranking.' };
-  return sendLeagueConfirmReminder(c, true);
+  if (isChallengeResultDisputed_(c)) return { ok: false, msg: 'El resultado está reclamado: resuélvelo desde el panel del Ranking.' };
+  return sendLeagueConfirmReminder_(c, true);
 }
 
 /** Resultados de liga sin confirmar a las 12 h: un recordatorio automático
  * al rival (corre dentro de sendLeagueResultReminders). */
-function sendLeagueConfirmReminders(values) {
+function sendLeagueConfirmReminders_(values) {
   const nowMs = Date.now();
   let sent = 0;
   for (let i = 1; i < values.length; i++) {
-    const c = challengeFromRow(values[i]);
-    if (!c.id || text(c.tipo) !== 'liga' || c.status !== 'resultado_pendiente' || isChallengeResultDisputed(c)) continue;
+    const c = challengeFromRow_(values[i]);
+    if (!c.id || text_(c.tipo) !== 'liga' || c.status !== 'resultado_pendiente' || isChallengeResultDisputed_(c)) continue;
     const ageMs = nowMs - new Date(c.fechaResultado || c.actualizado).getTime();
     if (!(ageMs >= CHALLENGE_RESULT_CONFIRM_MS / 2 && ageMs < CHALLENGE_RESULT_CONFIRM_MS)) continue;
-    if (!leagueOnce('liga_confirmar_' + c.id)) continue;
-    if (sendLeagueConfirmReminder(c, false).ok) sent++;
+    if (!leagueOnce_('liga_confirmar_' + c.id)) continue;
+    if (sendLeagueConfirmReminder_(c, false).ok) sent++;
   }
   return sent;
 }
@@ -6932,19 +6477,19 @@ function installLeagueResultReminderTrigger() {
 
 // ── Avisos automáticos (trigger diario) ───────────────────────────────────
 
-function leagueAllPlayers() {
+function leagueAllPlayers_() {
   const docs = [];
   let pageToken = '';
   for (let guard = 0; guard < 20; guard++) {
     const url = 'https://firestore.googleapis.com/v1/projects/' + encodeURIComponent(CONFIG.FIREBASE_PROJECT_ID)
       + '/databases/(default)/documents/ranking_players?pageSize=300&key=' + encodeURIComponent(CONFIG.FIREBASE_API_KEY)
       + (pageToken ? '&pageToken=' + encodeURIComponent(pageToken) : '');
-    const response = UrlFetchApp.fetch(url, bookingFetchOptions('get'));
+    const response = UrlFetchApp.fetch(url, bookingFetchOptions_('get'));
     if (response.getResponseCode() !== 200) throw new Error('Firestore ' + response.getResponseCode());
     const body = JSON.parse(response.getContentText());
     (body.documents || []).forEach(function(d) {
-      const player = firestoreValueToJs({ mapValue: { fields: d.fields || {} } }) || {};
-      player.id = text(player.id) || text(d.name).split('/').pop();
+      const player = firestoreValueToJs_({ mapValue: { fields: d.fields || {} } }) || {};
+      player.id = text_(player.id) || text_(d.name).split('/').pop();
       docs.push(player);
     });
     pageToken = body.nextPageToken || '';
@@ -6953,14 +6498,14 @@ function leagueAllPlayers() {
   return docs;
 }
 
-function leagueOnce(key) {
+function leagueOnce_(key) {
   const props = PropertiesService.getScriptProperties();
   if (props.getProperty(key)) return false;
   props.setProperty(key, new Date().toISOString());
   return true;
 }
 
-function leagueDaysBetween(fromIso, toIso) {
+function leagueDaysBetween_(fromIso, toIso) {
   return Math.round((new Date(toIso + 'T00:00:00Z') - new Date(fromIso + 'T00:00:00Z')) / 86400000);
 }
 
@@ -6980,12 +6525,12 @@ function sendLeagueNotifications() {
   }
   const season = L.getSeason();
   const today = L.todayIso();
-  const players = leagueAllPlayers();
-  const challenges = loadAllChallenges(getChallengesSheet());
+  const players = leagueAllPlayers_();
+  const challenges = loadAllChallenges_(getChallengesSheet_());
   let pending = [];
-  try { pending = listPendingLeagueProposals(); } catch (e) { console.warn(e.message); }
+  try { pending = listPendingLeagueProposals_(); } catch (e) { console.warn(e.message); }
   const byEmail = {};
-  players.forEach(function(p) { if (p.email) byEmail[text(p.email).toLowerCase()] = p; });
+  players.forEach(function(p) { if (p.email) byEmail[text_(p.email).toLowerCase()] = p; });
   const labels = { M: 'Varones', F: 'Damas' };
   const digest = [];
   let sent = 0;
@@ -6994,13 +6539,13 @@ function sendLeagueNotifications() {
     const view = L.buildSeasonView(players, challenges, { season: season, gender: gender, today: today });
     view.rounds.forEach(function(round) {
       if (today < round.window.start) return;
-      const sinceStart = leagueDaysBetween(round.window.start, today);
+      const sinceStart = leagueDaysBetween_(round.window.start, today);
       const tag = 'liga_' + season.id + '_' + gender + '_F' + round.numero + '_';
 
       round.partidos.forEach(function(p) {
         if (today > p.deadline || p.a.retirado || p.b.retirado) return;
         const unscheduled = p.state === 'por_agendar' || p.state === 'invitado';
-        const left = leagueDaysBetween(today, p.deadline);
+        const left = leagueDaysBetween_(today, p.deadline);
         const pairTag = tag + L.pairKey(p.a, p.b) + '_';
         const proposal = pending.find(function(x) {
           return (x.fromEmail === p.a.email && x.toEmail === p.b.email) || (x.fromEmail === p.b.email && x.toEmail === p.a.email);
@@ -7015,19 +6560,19 @@ function sendLeagueNotifications() {
         if (kind !== 'abre') digest.push({ gender: gender, round: round.numero, a: p.a.nombre, b: p.b.nombre, deadline: p.deadline, state: p.state, proposal: proposal, kind: kind });
         [[p.a, p.b], [p.b, p.a]].forEach(function(pair) {
           const me = pair[0], rival = pair[1];
-          if (!me.email || !leagueOnce(pairTag + kind + '_' + me.email)) return;
-          if (sendLeagueRoundMail(kind, me, rival, round, p, proposal, byEmail[rival.email])) sent++;
+          if (!me.email || !leagueOnce_(pairTag + kind + '_' + me.email)) return;
+          if (sendLeagueRoundMail_(kind, me, rival, round, p, proposal, byEmail[rival.email])) sent++;
         });
       });
 
       // Fecha libre: un aviso corto al abrir.
       if (sinceStart <= 2) {
         (round.libres || []).forEach(function(bye) {
-          if (!bye.email || bye.retirado || !leagueOnce(tag + 'libre_' + bye.email)) return;
-          sendLeagueMail(bye.email, '🎾 Liga · Fecha ' + round.numero + ': esta fecha descansas',
-            leagueEmailHtml('Fecha ' + round.numero + ': te toca descansar', 'Hola <strong>' + escapeHtmlBday(text(bye.nombre).split(' ')[0]) + '</strong>,',
-              ['En la Fecha ' + round.numero + ' (' + leagueDateLabel(round.window.start) + ' al ' + leagueDateLabel(round.window.end) + ') quedas libre. Aprovecha de entrenar: la próxima fecha vuelves a la cancha.'],
-              leagueButton(LEAGUE_SITE_URL + 'liga.html#fixture', 'Ver el fixture', true)));
+          if (!bye.email || bye.retirado || !leagueOnce_(tag + 'libre_' + bye.email)) return;
+          sendLeagueMail_(bye.email, '🎾 Liga · Fecha ' + round.numero + ': esta fecha descansas',
+            leagueEmailHtml_('Fecha ' + round.numero + ': te toca descansar', 'Hola <strong>' + escapeHtmlBday_(text_(bye.nombre).split(' ')[0]) + '</strong>,',
+              ['En la Fecha ' + round.numero + ' (' + leagueDateLabel_(round.window.start) + ' al ' + leagueDateLabel_(round.window.end) + ') quedas libre. Aprovecha de entrenar: la próxima fecha vuelves a la cancha.'],
+              leagueButton_(LEAGUE_SITE_URL + 'liga.html#fixture', 'Ver el fixture', true)));
           sent++;
         });
       }
@@ -7036,7 +6581,7 @@ function sendLeagueNotifications() {
 
   // Resumen para la comisión organizadora.
   const commission = (CONFIG.ADMINS.emails || []).concat(CONFIG.LEAGUE_ADMIN_EMAILS || [])
-    .map(function(e) { return text(e).toLowerCase(); })
+    .map(function(e) { return text_(e).toLowerCase(); })
     .filter(function(e, i, all) { return e && all.indexOf(e) === i; });
   ['dia5', 'ultimas48'].forEach(function(kind) {
     const items = digest.filter(function(d) { return d.kind === kind; });
@@ -7044,38 +6589,38 @@ function sendLeagueNotifications() {
     // abarcan dos días seguidos.
     const rounds = items.map(function(d) { return d.gender + d.round; })
       .filter(function(r, i, all) { return all.indexOf(r) === i; }).sort().join('-');
-    if (!items.length || !commission.length || !leagueOnce('liga_resumen_' + season.id + '_' + kind + '_' + rounds)) return;
+    if (!items.length || !commission.length || !leagueOnce_('liga_resumen_' + season.id + '_' + kind + '_' + rounds)) return;
     const rows = items.map(function(d) {
-      const status = d.state === 'invitado' ? 'Invitación sin responder' : (d.proposal ? 'Propuesta enviada por ' + escapeHtmlBday(d.proposal.fromNombre) : 'Sin agendar');
+      const status = d.state === 'invitado' ? 'Invitación sin responder' : (d.proposal ? 'Propuesta enviada por ' + escapeHtmlBday_(d.proposal.fromNombre) : 'Sin agendar');
       return '<tr><td style="padding:7px 10px;border-bottom:1px solid #eee;">' + labels[d.gender] + ' · F' + d.round + '</td>'
-        + '<td style="padding:7px 10px;border-bottom:1px solid #eee;font-weight:bold;">' + escapeHtmlBday(d.a) + ' vs ' + escapeHtmlBday(d.b) + '</td>'
+        + '<td style="padding:7px 10px;border-bottom:1px solid #eee;font-weight:bold;">' + escapeHtmlBday_(d.a) + ' vs ' + escapeHtmlBday_(d.b) + '</td>'
         + '<td style="padding:7px 10px;border-bottom:1px solid #eee;">' + status + '</td>'
-        + '<td style="padding:7px 10px;border-bottom:1px solid #eee;white-space:nowrap;">' + leagueDateLabel(d.deadline) + '</td></tr>';
+        + '<td style="padding:7px 10px;border-bottom:1px solid #eee;white-space:nowrap;">' + leagueDateLabel_(d.deadline) + '</td></tr>';
     }).join('');
-    const html = leagueEmailHtml(
+    const html = leagueEmailHtml_(
       (kind === 'dia5' ? 'Partidos aún sin agendar' : '⚠️ Partidos a punto de vencer') + ' (' + items.length + ')',
       '',
       [kind === 'dia5'
         ? 'Estos partidos de la fecha en curso todavía no tienen día. Los jugadores ya recibieron un recordatorio.'
         : 'A estos partidos les quedan 48 horas o menos. Si no se juegan, serán W.O. doble. Puedes extender el plazo desde el panel de la comisión en la página de la liga.',
        '<table style="width:100%;border-collapse:collapse;font-size:13px;color:#33443b;"><tr style="background:#fef3c7;"><th style="padding:7px 10px;text-align:left;">Fecha</th><th style="padding:7px 10px;text-align:left;">Partido</th><th style="padding:7px 10px;text-align:left;">Estado</th><th style="padding:7px 10px;text-align:left;">Plazo</th></tr>' + rows + '</table>'],
-      leagueButton(LEAGUE_SITE_URL + 'liga.html', 'Abrir el panel de la comisión', true));
-    sendLeagueMail(commission.join(','), (kind === 'dia5' ? '📋 Liga: ' : '⚠️ Liga: ') + items.length + (items.length === 1 ? ' partido pendiente' : ' partidos pendientes'), html);
+      leagueButton_(LEAGUE_SITE_URL + 'liga.html', 'Abrir el panel de la comisión', true));
+    sendLeagueMail_(commission.join(','), (kind === 'dia5' ? '📋 Liga: ' : '⚠️ Liga: ') + items.length + (items.length === 1 ? ' partido pendiente' : ' partidos pendientes'), html);
     sent++;
   });
 
   return { ok: true, sent: sent };
 }
 
-function sendLeagueRoundMail(kind, me, rival, round, p, proposal, rivalDoc) {
-  const first = escapeHtmlBday(text(me.nombre).split(' ')[0]);
-  const rivalName = escapeHtmlBday(rival.nombre);
-  const rivalFirst = text(rival.nombre).split(' ')[0];
-  const phone = rivalDoc ? text(rivalDoc.telefono) : '';
-  const wa = leagueWhatsAppUrl(phone, 'Hola ' + rivalFirst + ', nos toca jugar la Fecha ' + round.numero + ' de la liga UCTenis 🎾 ¿Qué días te acomodan?');
+function sendLeagueRoundMail_(kind, me, rival, round, p, proposal, rivalDoc) {
+  const first = escapeHtmlBday_(text_(me.nombre).split(' ')[0]);
+  const rivalName = escapeHtmlBday_(rival.nombre);
+  const rivalFirst = text_(rival.nombre).split(' ')[0];
+  const phone = rivalDoc ? text_(rivalDoc.telefono) : '';
+  const wa = leagueWhatsAppUrl_(phone, 'Hola ' + rivalFirst + ', nos toca jugar la Fecha ' + round.numero + ' de la liga UCTenis 🎾 ¿Qué días te acomodan?');
   const proposeUrl = LEAGUE_SITE_URL + 'liga.html?proponer=' + encodeURIComponent(rival.id || rival.email);
-  const plazo = leagueDateLabel(p.deadline);
-  const phoneLine = phone ? 'Teléfono de ' + escapeHtmlBday(rivalFirst) + ': <strong>' + escapeHtmlBday(phone) + '</strong>.' : '';
+  const plazo = leagueDateLabel_(p.deadline);
+  const phoneLine = phone ? 'Teléfono de ' + escapeHtmlBday_(rivalFirst) + ': <strong>' + escapeHtmlBday_(phone) + '</strong>.' : '';
   const theyProposed = proposal && proposal.fromEmail === rival.email;
   const iProposed = proposal && proposal.fromEmail === me.email;
 
@@ -7084,33 +6629,33 @@ function sendLeagueRoundMail(kind, me, rival, round, p, proposal, rivalDoc) {
   let buttons;
   if (theyProposed) {
     buttons = (proposal.options || []).map(function(o, i) {
-      return leagueButton(LEAGUE_SITE_URL + 'liga.html?propuesta=' + proposal.id + '&opcion=' + (i + 1), '✅ ' + leagueOptionLabel(o), i === 0);
-    }).join('') + leagueButton(LEAGUE_SITE_URL + 'liga.html?propuesta=' + proposal.id + '&opcion=0', 'Ninguna me sirve · proponer otros', false);
+      return leagueButton_(LEAGUE_SITE_URL + 'liga.html?propuesta=' + proposal.id + '&opcion=' + (i + 1), '✅ ' + leagueOptionLabel_(o), i === 0);
+    }).join('') + leagueButton_(LEAGUE_SITE_URL + 'liga.html?propuesta=' + proposal.id + '&opcion=0', 'Ninguna me sirve · proponer otros', false);
   } else {
-    buttons = leagueButton(proposeUrl, iProposed ? 'Cambiar mi propuesta de horarios' : '📅 Proponer 3 horarios', true);
+    buttons = leagueButton_(proposeUrl, iProposed ? 'Cambiar mi propuesta de horarios' : '📅 Proponer 3 horarios', true);
   }
-  buttons += leagueWhatsAppButton(wa, rivalFirst);
+  buttons += leagueWhatsAppButton_(wa, rivalFirst);
 
   if (kind === 'abre') {
     const scheduled = p.state === 'agendado' || p.state === 'invitado';
     const body = scheduled && p.date
-      ? ['Arranca la <strong>Fecha ' + round.numero + '</strong> y tu partido contra <strong>' + rivalName + '</strong> ya tiene día: <strong>' + leagueDateLabel(p.date) + (p.slot ? ' a las ' + escapeHtmlBday(p.slot) : '') + '</strong>' + (p.cancha ? ' en ' + escapeHtmlBday(p.cancha) : '') + '. ¡Éxito!']
+      ? ['Arranca la <strong>Fecha ' + round.numero + '</strong> y tu partido contra <strong>' + rivalName + '</strong> ya tiene día: <strong>' + leagueDateLabel_(p.date) + (p.slot ? ' a las ' + escapeHtmlBday_(p.slot) : '') + '</strong>' + (p.cancha ? ' en ' + escapeHtmlBday_(p.cancha) : '') + '. ¡Éxito!']
       : ['Arranca la <strong>Fecha ' + round.numero + '</strong> y tu rival es <strong>' + rivalName + '</strong>. Tienen hasta el <strong>' + plazo + '</strong> para jugar.',
-         theyProposed ? escapeHtmlBday(rivalFirst) + ' ya te propuso horarios: elige uno y queda listo.' : 'Lo más rápido: propón 3 horarios con cancha libre y ' + escapeHtmlBday(rivalFirst) + ' elige uno con un clic. Se reserva la cancha sola.',
+         theyProposed ? escapeHtmlBday_(rivalFirst) + ' ya te propuso horarios: elige uno y queda listo.' : 'Lo más rápido: propón 3 horarios con cancha libre y ' + escapeHtmlBday_(rivalFirst) + ' elige uno con un clic. Se reserva la cancha sola.',
          phoneLine].filter(Boolean);
-    return sendLeagueMail(me.email, '🎾 Liga · Fecha ' + round.numero + ': juegas contra ' + rival.nombre,
-      leagueEmailHtml('Fecha ' + round.numero + ': te toca ' + rivalName, 'Hola <strong>' + first + '</strong>,', body,
-        scheduled && p.date ? leagueButton(LEAGUE_SITE_URL + 'liga.html', 'Ver mi liga', true) : buttons));
+    return sendLeagueMail_(me.email, '🎾 Liga · Fecha ' + round.numero + ': juegas contra ' + rival.nombre,
+      leagueEmailHtml_('Fecha ' + round.numero + ': te toca ' + rivalName, 'Hola <strong>' + first + '</strong>,', body,
+        scheduled && p.date ? leagueButton_(LEAGUE_SITE_URL + 'liga.html', 'Ver mi liga', true) : buttons));
   }
   if (kind === 'dia5') {
-    return sendLeagueMail(me.email, '⏰ Liga · Fecha ' + round.numero + ': tu partido con ' + rival.nombre + ' aún no tiene día',
-      leagueEmailHtml('Tu partido aún no tiene día', 'Hola <strong>' + first + '</strong>,', [
+    return sendLeagueMail_(me.email, '⏰ Liga · Fecha ' + round.numero + ': tu partido con ' + rival.nombre + ' aún no tiene día',
+      leagueEmailHtml_('Tu partido aún no tiene día', 'Hola <strong>' + first + '</strong>,', [
         'Vamos en la mitad de la <strong>Fecha ' + round.numero + '</strong> y tu partido contra <strong>' + rivalName + '</strong> todavía no está agendado. El plazo vence el <strong>' + plazo + '</strong>.',
-        theyProposed ? escapeHtmlBday(rivalFirst) + ' te propuso horarios: elige uno.' : iProposed ? 'Le propusiste horarios y aún no responde. Escríbele para apurarlo o cambia tu propuesta.' : 'Propón 3 horarios y ' + escapeHtmlBday(rivalFirst) + ' elige uno con un clic.',
+        theyProposed ? escapeHtmlBday_(rivalFirst) + ' te propuso horarios: elige uno.' : iProposed ? 'Le propusiste horarios y aún no responde. Escríbele para apurarlo o cambia tu propuesta.' : 'Propón 3 horarios y ' + escapeHtmlBday_(rivalFirst) + ' elige uno con un clic.',
         phoneLine].filter(Boolean), buttons));
   }
-  return sendLeagueMail(me.email, '⚠️ Liga · Fecha ' + round.numero + ': quedan 48 horas para jugar con ' + rival.nombre,
-    leagueEmailHtml('⚠️ Quedan 48 horas', 'Hola <strong>' + first + '</strong>,', [
+  return sendLeagueMail_(me.email, '⚠️ Liga · Fecha ' + round.numero + ': quedan 48 horas para jugar con ' + rival.nombre,
+    leagueEmailHtml_('⚠️ Quedan 48 horas', 'Hola <strong>' + first + '</strong>,', [
       'Tu partido de la <strong>Fecha ' + round.numero + '</strong> contra <strong>' + rivalName + '</strong> vence el <strong>' + plazo + '</strong>. Si no se juega a tiempo es <strong>W.O. doble: ninguno de los dos suma puntos</strong>.',
       'Si tienen un problema de fuerza mayor, avísenle a la comisión antes de que venza.',
       phoneLine].filter(Boolean), buttons));
