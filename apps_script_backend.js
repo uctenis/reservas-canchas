@@ -3440,10 +3440,23 @@ function commitFirestoreWrites_(writes) {
   }
 }
 
+/**
+ * ¿El partido mueve la escalerilla? Los desafíos de ranking y los partidos de
+ * liga sí: si gana el que está más abajo, toma el puesto del rival. En la liga
+ * nadie "reta" hacia arriba, así que también cuenta el W.O. del retador.
+ * Amistosos y campeonatos no la mueven.
+ */
+function challengeMovesLadder_(challenge) {
+  if (!challenge || ['amistoso', 'campeonato'].includes(challenge.tipo)) return false;
+  const statuses = challenge.tipo === 'liga'
+    ? ['completado', 'wo_retado', 'wo_retador']
+    : ['completado', 'wo_retado'];
+  return statuses.includes(challenge.status);
+}
+
 /** Aplica juntos el resultado y las posiciones que cambian en la escalerilla. */
 function finalizeChallengeResult_(challenge, patch) {
-  const eligible = ['completado', 'wo_retado'].includes(challenge.status) &&
-    !['amistoso', 'campeonato', 'liga'].includes(challenge.tipo);
+  const eligible = challengeMovesLadder_(challenge);
   const writes = [];
   const fields = Object.assign({}, patch);
   let movement = { moved: false };

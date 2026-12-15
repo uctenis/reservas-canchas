@@ -1739,14 +1739,22 @@ const DB = {
     const key = genero === 'M' ? 'uctenis_ranking_m' : 'uctenis_ranking_f';
     localStorage.setItem(key, JSON.stringify(list));
   },
+  // Desafíos de ranking y partidos de liga mueven la escalerilla: si gana el que
+  // está más abajo, toma el puesto del rival. La liga cuenta desde
+  // LEAGUE_MOVES_LADDER_SINCE; los partidos de liga anteriores no la movieron.
+  // Misma regla que challengeMovesLadder_ en el backend.
+  LEAGUE_MOVES_LADDER_SINCE: '2026-12-15',
+  challengeMovesLadder(c) {
+    if (!c || c.tipo === 'amistoso' || c.tipo === 'campeonato') return false;
+    if (c.tipo !== 'liga') return ['completado', 'wo_retado'].includes(c.status);
+    if (!['completado', 'wo_retado', 'wo_retador'].includes(c.status)) return false;
+    const closedAt = String(c.fechaConfirmacion || c.actualizado || c.creado || '');
+    return closedAt.slice(0, 10) >= this.LEAGUE_MOVES_LADDER_SINCE;
+  },
   recalcRanking(genero) {
     const users = this.getUsers().filter(u => u.genero === genero);
     const challenges = this.getChallenges().filter(c =>
-      ['completado', 'wo_retado'].includes(c.status) &&
-      c.genero === genero &&
-      c.tipo !== 'amistoso' &&
-      c.tipo !== 'campeonato' &&
-      c.tipo !== 'liga'
+      c.genero === genero && this.challengeMovesLadder(c)
     );
 
     // Build ladder baseline from users. If a user has an explicit position (pos or posicion), respect it.

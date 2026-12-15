@@ -897,7 +897,7 @@
 <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-firestore-compat.js"></script>
-<script src="db.js?v=20261110_resultados"></script>
+<script src="db.js?v=20261215_liga_escalerilla"></script>
 <script src="liga.js?v=20261118_postergar"></script>
 <script src="datepicker.js?v=20260908_v3"></script>
 
@@ -1429,14 +1429,7 @@ function finalizeRankingLoad() {
 }
 
 function shouldChallengeMoveRanking(challenge) {
-  return Boolean(
-    challenge &&
-    ['completado', 'wo_retado'].includes(challenge.status) &&
-    challenge.tipo !== 'amistoso' &&
-    challenge.tipo !== 'campeonato' &&
-    challenge.tipo !== 'liga' &&
-    challenge.ganadorId
-  );
+  return Boolean(challenge && challenge.ganadorId && DB.challengeMovesLadder(challenge));
 }
 
 function applyChallengeLadderMovement(list, challenge) {
@@ -3070,7 +3063,7 @@ async function deleteChallenge(id) {
   const list = DB.getChallenges().filter(c => c.id !== id);
   DB.saveChallenges(list);
   
-  if (['completado', 'wo_retado'].includes(challenge.status) && challenge.tipo !== 'amistoso' && challenge.tipo !== 'campeonato' && challenge.genero) {
+  if (DB.challengeMovesLadder(challenge) && challenge.genero) {
     DB.recalcRanking(challenge.genero);
   }
   

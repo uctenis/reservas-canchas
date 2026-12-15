@@ -537,12 +537,49 @@ function testLeagueRecordAndConfirmUseOnlyFirestore() {
   assert.equal(dup.ok, false);
   assert.match(dup.msg, /ya tiene un resultado/i);
 
-  // 3. El rival confirma el resultado guardado.
+  // 3. El rival confirma el resultado guardado. Ana (3ª) le gana a Bea (2ª):
+  //    el partido de liga también mueve la escalerilla y Ana toma el 2º lugar.
+  freshCtx.listAllFirebasePlayerDocs_ = () => [
+    { id: 'm000', nombre: 'Caro Diaz', genero: 'F', posicion: 1 },
+    { id: 'm002', nombre: 'Bea Soto', genero: 'F', posicion: 2 },
+    { id: 'm001', nombre: 'Ana Perez', genero: 'F', posicion: 3 }
+  ];
+  let commit;
+  freshCtx.UrlFetchApp = { fetch(url, options) {
+    assert.match(url, /documents:commit$/);
+    commit = JSON.parse(options.payload);
+    commit.writes.filter(w => /ranking_challenges\//.test(w.update.name)).forEach(w => {
+      const id = w.update.name.split('/').pop();
+      const fields = {};
+      Object.keys(w.update.fields).forEach(k => { fields[k] = w.update.fields[k].stringValue; });
+      fsStore.set(id, Object.assign({}, fsStore.get(id), fields));
+    });
+    return { getResponseCode() { return 200; } };
+  } };
   freshCtx.verifyGoogleIdToken_ = () => 'bea@uct.cl';
   const conf = freshCtx.confirmChallengeResult_({ id: scheduled.id, idToken: 'tok', confirmadoPor: 'bea@uct.cl' });
   assert.equal(conf.ok, true, 'confirmar resultado debe leer el estado más reciente desde Firestore');
   assert.equal(conf.challenge.status, 'completado');
   assert.equal(fsStore.get(scheduled.id).status, 'completado');
+  assert.ok(commit, 'la liga debe mover la escalerilla');
+  const positions = {};
+  commit.writes.filter(w => /ranking_players\//.test(w.update.name)).forEach(w => {
+    positions[w.update.name.split('/').pop()] = Number(w.update.fields.posicion.integerValue);
+  });
+  assert.deepEqual(positions, { m001: 2, m002: 3 }, 'Ana sube al 2º y Bea baja al 3º');
+}
+
+function testWhichMatchesMoveTheLadder() {
+  const moves = context.challengeMovesLadder_;
+  assert.equal(moves({ tipo: 'ranking', status: 'completado' }), true);
+  assert.equal(moves({ tipo: 'ranking', status: 'wo_retado' }), true);
+  assert.equal(moves({ tipo: 'ranking', status: 'wo_retador' }), false);
+  assert.equal(moves({ tipo: 'liga', status: 'completado' }), true);
+  assert.equal(moves({ tipo: 'liga', status: 'wo_retado' }), true);
+  assert.equal(moves({ tipo: 'liga', status: 'wo_retador' }), true, 'en liga cuenta el W.O. de cualquiera');
+  assert.equal(moves({ tipo: 'liga', status: 'resultado_pendiente' }), false);
+  assert.equal(moves({ tipo: 'amistoso', status: 'completado' }), false);
+  assert.equal(moves({ tipo: 'campeonato', status: 'completado' }), false);
 }
 
 assert.equal(context.bookingDocumentId_('CEC1', '2026-08-20', '18:00'), 'cec1_2026-08-20_1800');
@@ -567,4 +604,5 @@ testValidateChallengeCreationBlocksDuplicateFriendlyInvite();
 testDetectCourtFromEventStrictModeFailsClosed();
 testRankingCommitUpdatesPositionsAndResultTogether();
 testLeagueRecordAndConfirmUseOnlyFirestore();
+testWhichMatchesMoveTheLadder();
 console.log('backend_logic.test.js: OK');
