@@ -172,7 +172,7 @@ function handleRequest_(data) {
     switch (data.action) {
       case "validate_member":        response = validateMember_(data.email); break;
       case "get_ranking":            response = getRanking_(); break;
-      case "get_available_slots":    response = getAvailableSlots_(data.date, data.idToken); break;
+      case "get_available_slots":    response = getAvailableSlotsCached_(data.date, data.idToken); break;
       case "create_booking":         response = createBooking_(data); break;
       case "cancel_booking":         response = cancelBooking_(data); break;
       case "get_user_bookings":      response = getUserBookings_(data); break;
@@ -684,6 +684,7 @@ function adminFreeSpecialSlots_(data) {
     sheet.getRange(startRow, 1, rowsToAppend.length, 1).setNumberFormat('@');
     sheet.getRange(startRow, 1, rowsToAppend.length, 6).setValues(rowsToAppend);
   }
+  forgetSpecialDates_();
 
   return { ok: true, saved: updated + rowsToAppend.length, groupId: groupId, dias: totalDays, calendar: calendarEvents };
 }
@@ -809,6 +810,7 @@ function adminRemoveSpecialSlots_(data) {
   }
   eventIds.forEach(function(ids) { deleteSpecialPeriodCalendarEvents_(ids); });
   if (groupId) deleteSpecialPeriodEventsByGroup_(groupId, firstDate, lastDate);
+  if (removed) forgetSpecialDates_();
   return { ok: true, removed: removed };
 }
 
@@ -1054,12 +1056,19 @@ function authorizeChallengeParticipant_(data, challenge) {
 // =======================================================
 
 function getChallenges_() {
-  const sheet = getChallengesSheet_();
-  const values = sheet.getDataRange().getValues();
   const challenges = [];
+  const seenIds = {};
+  let sheet = null;
+  let sheetValues = [];
+  try {
+    sheet = getChallengesSheet_({ readOnly: true });
+    if (sheet) sheetValues = sheet.getDataRange().getValues();
+  } catch (e) {
+    console.warn('getChallenges_ sheet read skipped:', e.message);
+  }
 
-  for (let i = 1; i < values.length; i++) {
-    const row = values[i];
+  for (let i = 1; i < sheetValues.length; i++) {
+    const row = sheetValues[i];
     if (!text_(row[0])) continue;
     let challenge = challengeFromRow_(row);
     const rowStatus = text_(row[10]);
@@ -1067,44 +1076,39 @@ function getChallenges_() {
     if (challenge.status !== rowStatus) {
       const updatedAt = challenge.actualizado || new Date().toISOString();
       challenge.actualizado = updatedAt;
-      sheet.getRange(i + 1, 11).setValue(challenge.status);
-      sheet.getRange(i + 1, 15).setValue(updatedAt);
-      if (challenge.fechaConfirmacion) sheet.getRange(i + 1, 24).setValue(challenge.fechaConfirmacion);
-      if (challenge.confirmadoPor) sheet.getRange(i + 1, 25).setValue(challenge.confirmadoPor);
+      try {
+        sheet.getRange(i + 1, 11).setValue(challenge.status);
+        sheet.getRange(i + 1, 15).setValue(updatedAt);
+        if (challenge.fechaConfirmacion) sheet.getRange(i + 1, 24).setValue(challenge.fechaConfirmacion);
+        if (challenge.confirmadoPor) sheet.getRange(i + 1, 25).setValue(challenge.confirmadoPor);
+      } catch (e) {
+        console.warn('getChallenges_ sheet status write skipped:', e.message);
+      }
       updateChallengeInFirebase_(challenge.id, challengeResultFields_(challenge));
 
       if (challenge.status === 'completado' && rowStatus === 'resultado_pendiente' && !challenge.rankingAplicado) {
-        // El ciclo leer-modificar-escribir de applyChallengeResultToRanking
-        // reescribe toda la hoja de ranking. confirmChallengeResult y
-        // setChallengeWalkover ya lo hacen bajo LockService; este disparador
-        // automático (auto-confirmación a las 24h) también debe serializarse
-        // con ellos o dos resoluciones casi simultáneas pueden pisarse y
-        // perder un movimiento de ranking en silencio.
         const rankingLock = LockService.getScriptLock();
         rankingLock.waitLock(15000);
         try {
-          // Se relee el estado del "aplicado" bajo el lock por si otro
-          // proceso ya lo resolvió mientras se esperaba el candado.
           const rankingAplicadoNow = text_(sheet.getRange(i + 1, 30).getValue());
           if (!rankingAplicadoNow) {
             const rankingUpdate = applyChallengeResultToRanking_(challenge);
             if (rankingUpdate.ok) {
               const appliedAt = new Date().toISOString();
-              sheet.getRange(i + 1, 30).setValue(appliedAt);
+              try { sheet.getRange(i + 1, 30).setValue(appliedAt); } catch (e) { console.warn('getChallenges_ rankingAplicado write skipped:', e.message); }
               challenge.rankingAplicado = appliedAt;
             }
           } else {
             challenge.rankingAplicado = rankingAplicadoNow;
           }
+        } catch (e) {
+          console.warn('getChallenges_ ranking apply skipped:', e.message);
         } finally {
           rankingLock.releaseLock();
         }
       }
 
       if (challenge.status === 'vencido' && rowStatus === 'pendiente') {
-        // Una invitación sin responder pasa a vencido tras 48h; hasta ahora
-        // eso no liberaba la cancha reservada y el horario quedaba
-        // bloqueado indefinidamente pese a que el partido nunca se aceptó.
         try {
           if (challenge.bookingId && challenge.courtId) {
             releaseChallengeBooking_(challenge.bookingId, challenge.courtId);
@@ -1129,14 +1133,18 @@ function getChallenges_() {
             if (status === CalendarApp.GuestStatus.YES) {
               challenge.status = 'aceptado';
               challenge.actualizado = new Date().toISOString();
-              sheet.getRange(i + 1, 11).setValue('aceptado');
-              sheet.getRange(i + 1, 15).setValue(challenge.actualizado);
+              try {
+                sheet.getRange(i + 1, 11).setValue('aceptado');
+                sheet.getRange(i + 1, 15).setValue(challenge.actualizado);
+              } catch (e) { console.warn('getChallenges_ calendar accept write skipped:', e.message); }
               updateChallengeInFirebase_(challenge.id, { status: 'aceptado', actualizado: challenge.actualizado });
             } else if (status === CalendarApp.GuestStatus.NO) {
               challenge.status = 'rechazado';
               challenge.actualizado = new Date().toISOString();
-              sheet.getRange(i + 1, 11).setValue('rechazado');
-              sheet.getRange(i + 1, 15).setValue(challenge.actualizado);
+              try {
+                sheet.getRange(i + 1, 11).setValue('rechazado');
+                sheet.getRange(i + 1, 15).setValue(challenge.actualizado);
+              } catch (e) { console.warn('getChallenges_ calendar reject write skipped:', e.message); }
               updateChallengeInFirebase_(challenge.id, { status: 'rechazado', actualizado: challenge.actualizado });
               try {
                 if (challenge.bookingId && challenge.courtId) {
@@ -1153,7 +1161,34 @@ function getChallenges_() {
       }
     }
 
+    seenIds[challenge.id] = challenges.length;
     challenges.push(challenge);
+  }
+
+  // Incluye desafíos guardados en Firestore (p.ej. si la planilla estuvo sin permisos)
+  // y aplica auto-confirmación de 24h si corresponde.
+  try {
+    listChallengesFromFirestore_().forEach(function(fsChallenge) {
+      if (!fsChallenge.id) return;
+      if (Object.prototype.hasOwnProperty.call(seenIds, fsChallenge.id)) {
+        const idx = seenIds[fsChallenge.id];
+        const existing = challenges[idx];
+        const fsStage = CHALLENGE_STATUS_STAGE[fsChallenge.status];
+        const shStage = CHALLENGE_STATUS_STAGE[existing.status];
+        if (fsStage !== undefined && shStage !== undefined && fsStage > shStage) {
+          challenges[idx] = Object.assign({}, existing, fsChallenge);
+        }
+        return;
+      }
+      if (fsChallenge.status === 'completado' && fsChallenge.confirmadoPor === 'automatico_24h') {
+        updateChallengeInFirebase_(fsChallenge.id, challengeResultFields_(fsChallenge));
+      }
+      seenIds[fsChallenge.id] = challenges.length;
+      challenges.push(fsChallenge);
+    });
+  } catch (e) {
+    if (!sheet) throw e;
+    console.warn('getChallenges_ firestore merge skipped:', e.message);
   }
 
   return { ok: true, challenges: challenges };
@@ -1166,7 +1201,6 @@ function createChallenge_(data) {
   if (!verifiedEmail || (!actorMatchesChallenger && !isVerifiedAdmin)) {
     return { ok: false, msg: 'Tu sesión no coincide con el jugador que crea el partido.' };
   }
-  const sheet = getChallengesSheet_();
   const id = text_(data.id) || Utilities.getUuid();
   const now = new Date().toISOString();
   const challenge = {
@@ -1221,13 +1255,19 @@ function createChallenge_(data) {
     return { ok: false, msg: 'No se pudo enviar la invitación: ' + mailError.message };
   }
 
-  sheet.appendRow(challengeToRow_(challenge));
+  let sheetSaved = false;
+  try {
+    getChallengesSheet_().appendRow(challengeToRow_(challenge));
+    sheetSaved = true;
+  } catch (sheetErr) {
+    console.warn('createChallenge_ sheet write skipped:', sheetErr.message);
+  }
+  const fsSaved = saveChallengeToFirestore_(challenge);
+  if (!sheetSaved && !fsSaved.ok) {
+    return { ok: false, msg: 'No se pudo guardar el partido: ' + (fsSaved.msg || 'error de almacenamiento') };
+  }
 
   if (challenge.status === 'completado') {
-    // Mismo LockService que usan confirmChallengeResult/setChallengeWalkover:
-    // un registro directo de resultado (p.ej. "Registrar amistoso") no debe
-    // pisarse con otra resolución de ranking que esté en curso al mismo
-    // tiempo para otro desafío.
     const rankingLock = LockService.getScriptLock();
     rankingLock.waitLock(15000);
     try {
@@ -1235,9 +1275,14 @@ function createChallenge_(data) {
       if (rankingUpdate.ok) {
         const appliedAt = new Date().toISOString();
         challenge.rankingAplicado = appliedAt;
-        const appended = findChallengeRow_(challenge.id);
-        if (appended) setChallengeRowPatch_(appended.sheet, appended.rowNumber, { rankingAplicado: appliedAt });
+        if (sheetSaved) {
+          const appended = findChallengeRow_(challenge.id, { readOnly: true });
+          if (appended) trySetChallengeRowPatch_(appended, { rankingAplicado: appliedAt });
+        }
+        updateChallengeInFirebase_(challenge.id, { rankingAplicado: appliedAt });
       }
+    } catch (e) {
+      console.warn('createChallenge_ ranking apply skipped:', e.message);
     } finally {
       rankingLock.releaseLock();
     }
@@ -1247,7 +1292,7 @@ function createChallenge_(data) {
 }
 
 function respondChallenge_(data) {
-  const found = findChallengeRow_(text_(data.id));
+  const found = findChallengeRecord_(text_(data.id));
   if (!found) return { ok: false, msg: 'Desafío no encontrado.' };
 
   let status = 'rechazado';
@@ -1257,7 +1302,7 @@ function respondChallenge_(data) {
     status = 'aceptado';
   }
 
-  const challenge = challengeFromRow_(found.sheet.getRange(found.rowNumber, 1, 1, 30).getValues()[0]);
+  const challenge = found.challenge;
   const verifiedEmail = verifyGoogleIdToken_(data && data.idToken);
   const actorMatchesInvitedPlayer = verifiedEmail === text_(challenge.retadoEmail).toLowerCase();
   const isVerifiedAdmin = verifiedEmail && !actorMatchesInvitedPlayer && isAdminRequest_(data);
@@ -1265,10 +1310,11 @@ function respondChallenge_(data) {
     return { ok: false, msg: 'Solo el jugador invitado puede responder este partido.' };
   }
   if (challenge.status === 'vencido') {
-    setChallengeRowPatch_(found.sheet, found.rowNumber, {
+    trySetChallengeRowPatch_(found, {
       status: 'vencido',
       actualizado: challenge.actualizado || new Date().toISOString()
     });
+    updateChallengeInFirebase_(challenge.id, { status: 'vencido', actualizado: challenge.actualizado || new Date().toISOString() });
     try {
       if (challenge.bookingId && challenge.courtId) {
         releaseChallengeBooking_(challenge.bookingId, challenge.courtId);
@@ -1298,17 +1344,33 @@ function respondChallenge_(data) {
     } catch (e) { console.warn('Error deleting challenge invite: ' + e.message); }
   }
 
+  const now = new Date().toISOString();
+  let sheetSaved = false;
   if (status === 'eliminado') {
-    found.sheet.deleteRow(found.rowNumber);
+    if (found.sheet && found.rowNumber) {
+      try { found.sheet.deleteRow(found.rowNumber); sheetSaved = true; }
+      catch (e) { console.warn('respondChallenge_ deleteRow skipped:', e.message); }
+    }
     challenge.status = 'eliminado';
-    updateChallengeInFirebase_(challenge.id, { status: 'eliminado', actualizado: new Date().toISOString() });
+    challenge.actualizado = now;
+    const fsSaved = updateChallengeInFirebase_(challenge.id, { status: 'eliminado', actualizado: now });
+    if (!sheetSaved && !fsSaved && !saveChallengeToFirestore_(challenge).ok) {
+      return { ok: false, msg: 'No se pudo eliminar el partido en el servidor.' };
+    }
   } else {
-    found.sheet.getRange(found.rowNumber, 11).setValue(status);
-    found.sheet.getRange(found.rowNumber, 15).setValue(new Date().toISOString());
+    if (found.sheet && found.rowNumber) {
+      try {
+        found.sheet.getRange(found.rowNumber, 11).setValue(status);
+        found.sheet.getRange(found.rowNumber, 15).setValue(now);
+        sheetSaved = true;
+      } catch (e) { console.warn('respondChallenge_ sheet update skipped:', e.message); }
+    }
     challenge.status = status;
-    challenge.actualizado = new Date().toISOString();
-    updateChallengeInFirebase_(challenge.id, { status: status, actualizado: challenge.actualizado });
-    // Notificar al retador que le respondieron
+    challenge.actualizado = now;
+    const fsSaved = updateChallengeInFirebase_(challenge.id, { status: status, actualizado: now });
+    if (!sheetSaved && !fsSaved && !saveChallengeToFirestore_(challenge).ok) {
+      return { ok: false, msg: 'No se pudo guardar tu respuesta en el servidor.' };
+    }
     if (status === 'aceptado' || status === 'rechazado') {
       try { notifyChallengeResponse_(challenge, status); } catch(e) { console.warn('notifyChallengeResponse error:', e.message); }
     }
@@ -1322,19 +1384,16 @@ function submitChallengeResult_(data) {
   lock.waitLock(10000);
 
   try {
-    const found = findChallengeRow_(text_(data.id));
+    const found = findChallengeRecord_(text_(data.id));
     if (!found) return { ok: false, msg: 'Desafío no encontrado.' };
 
-    const previous = challengeFromRow_(found.sheet.getRange(found.rowNumber, 1, 1, 30).getValues()[0]);
+    const previous = found.challenge;
     const authorization = authorizeChallengeParticipant_(data, previous);
     if (!authorization.ok) return authorization;
     const requesterIsAdmin = isAdminRequest_(data);
     if (['completado', 'wo_retador', 'wo_retado'].indexOf(previous.status) >= 0 && previous.rankingAplicado) {
       return { ok: false, msg: 'El resultado ya fue confirmado.' };
     }
-    // Reenviar un marcador borraba en silencio cualquier reclamo activo,
-    // permitiendo que el mismo bug de auto-confirmación (ver
-    // confirmChallengeResult) se usara para pisar la disputa del rival.
     if (isChallengeResultDisputed_(previous) && !requesterIsAdmin) {
       return { ok: false, msg: 'Este resultado está reclamado; un administrador debe resolverlo antes de reportar un nuevo marcador.' };
     }
@@ -1346,24 +1405,56 @@ function submitChallengeResult_(data) {
     }
 
     const now = new Date().toISOString();
-    found.sheet.getRange(found.rowNumber, 11).setValue('resultado_pendiente');
-    found.sheet.getRange(found.rowNumber, 12).setValue(text_(data.marcador));
-    found.sheet.getRange(found.rowNumber, 13).setValue(text_(data.ganadorId));
-    found.sheet.getRange(found.rowNumber, 15).setValue(now);
-    if (data.tipo) {
-      found.sheet.getRange(found.rowNumber, 20).setValue(text_(data.tipo));
-    }
-    found.sheet.getRange(found.rowNumber, 21, 1, 10).setValues([[
-      text_(data.fechaResultado) || now,
-      text_(data.resultadoIngresadoPor || data.actorId || data.actorEmail),
-      text_(data.resultadoIngresadoPorEmail || data.actorEmail),
-      '', '', false, '', '', '', ''
-    ]]);
+    const resultPatch = {
+      status: 'resultado_pendiente',
+      marcador: text_(data.marcador),
+      ganadorId: text_(data.ganadorId),
+      actualizado: now,
+      tipo: data.tipo ? text_(data.tipo) : previous.tipo,
+      fechaResultado: text_(data.fechaResultado) || now,
+      resultadoIngresadoPor: text_(data.resultadoIngresadoPor || data.actorId || data.actorEmail),
+      resultadoIngresadoPorEmail: text_(data.resultadoIngresadoPorEmail || data.actorEmail),
+      fechaConfirmacion: '',
+      confirmadoPor: '',
+      resultadoReclamado: false,
+      reclamoResultado: '',
+      fechaReclamo: '',
+      reclamadoPor: '',
+      rankingAplicado: ''
+    };
 
-    const updated = challengeFromRow_(found.sheet.getRange(found.rowNumber, 1, 1, 30).getValues()[0]);
+    let sheetSaved = false;
+    if (found.sheet && found.rowNumber) {
+      try {
+        found.sheet.getRange(found.rowNumber, 11).setValue(resultPatch.status);
+        found.sheet.getRange(found.rowNumber, 12).setValue(resultPatch.marcador);
+        found.sheet.getRange(found.rowNumber, 13).setValue(resultPatch.ganadorId);
+        found.sheet.getRange(found.rowNumber, 15).setValue(now);
+        if (data.tipo) {
+          found.sheet.getRange(found.rowNumber, 20).setValue(text_(data.tipo));
+        }
+        found.sheet.getRange(found.rowNumber, 21, 1, 10).setValues([[
+          resultPatch.fechaResultado,
+          resultPatch.resultadoIngresadoPor,
+          resultPatch.resultadoIngresadoPorEmail,
+          '', '', false, '', '', '', ''
+        ]]);
+        sheetSaved = true;
+      } catch (e) {
+        console.warn('submitChallengeResult_ sheet write skipped:', e.message);
+      }
+    }
+
+    const updated = sheetSaved
+      ? challengeFromRow_(found.sheet.getRange(found.rowNumber, 1, 1, 30).getValues()[0])
+      : normalizeChallengeCompletion_(Object.assign({}, previous, resultPatch));
     const mirrorFields = challengeResultFields_(updated);
     mirrorFields.resultadoIngresadoPorNombre = text_(data.resultadoIngresadoPorNombre);
-    updateChallengeInFirebase_(updated.id, mirrorFields);
+    const fsSaved = updateChallengeInFirebase_(updated.id, mirrorFields);
+    if (!sheetSaved && !fsSaved) {
+      const upserted = saveChallengeToFirestore_(updated, { resultadoIngresadoPorNombre: mirrorFields.resultadoIngresadoPorNombre });
+      if (!upserted.ok) return { ok: false, msg: 'No se pudo guardar el resultado en el servidor.' };
+    }
     let resultNotification = { ok: false, skipped: true };
     try {
       const winnerIsChallenger = text_(updated.ganadorId) === text_(updated.retadorId);
@@ -1411,10 +1502,10 @@ function confirmChallengeResult_(data) {
   lock.waitLock(15000);
 
   try {
-    const found = findChallengeRow_(text_(data.id));
+    const found = findChallengeRecord_(text_(data.id));
     if (!found) return { ok: false, msg: 'Desafío no encontrado.' };
 
-    const challenge = challengeFromRow_(found.sheet.getRange(found.rowNumber, 1, 1, 30).getValues()[0]);
+    const challenge = found.challenge;
     const authorization = authorizeChallengeParticipant_(data, challenge);
     if (!authorization.ok) return authorization;
     if (isChallengeResultDisputed_(challenge)) {
@@ -1426,11 +1517,6 @@ function confirmChallengeResult_(data) {
     if (['resultado_pendiente', 'completado'].indexOf(challenge.status) < 0) {
       return { ok: false, msg: 'El desafío no está esperando confirmación.' };
     }
-    // Quien reportó el marcador no puede confirmárselo a sí mismo — eso
-    // debe hacerlo el rival. Se exceptúa la auto-confirmación automática de
-    // 24h (que igualmente ya aplica getChallenges() al leer), pero sólo si
-    // el plazo realmente se cumplió — nunca confiando ciegamente en un
-    // data.automatic que envía el propio cliente.
     const submitterEmail = text_(challenge.resultadoIngresadoPorEmail).toLowerCase();
     const isSelfConfirm = Boolean(submitterEmail) && authorization.email === submitterEmail;
     const resultAgeMs = Date.now() - challengeTime_(challenge.fechaResultado || challenge.actualizado);
@@ -1450,23 +1536,34 @@ function confirmChallengeResult_(data) {
     const updated = normalizeChallengeCompletion_({ ...challenge, ...patch });
     let rankingUpdate = { ok: true, skipped: true, msg: 'Ranking ya aplicado previamente.' };
     if (!challenge.rankingAplicado) {
-      rankingUpdate = applyChallengeResultToRanking_(updated);
-      if (rankingUpdate.ok) {
-        patch.rankingAplicado = now;
-        updated.rankingAplicado = now;
+      try {
+        rankingUpdate = applyChallengeResultToRanking_(updated);
+        if (rankingUpdate.ok) {
+          patch.rankingAplicado = now;
+          updated.rankingAplicado = now;
+        }
+      } catch (rankErr) {
+        console.warn('confirmChallengeResult_ ranking update skipped:', rankErr.message);
+        rankingUpdate = { ok: false, msg: 'Resultado confirmado, pero no se pudo actualizar la planilla de ranking: ' + rankErr.message };
       }
     }
 
-    setChallengeRowPatch_(found.sheet, found.rowNumber, patch);
-    updateChallengeInFirebase_(challenge.id, {
+    const sheetSaved = trySetChallengeRowPatch_(found, patch);
+    const fsSaved = updateChallengeInFirebase_(challenge.id, {
       status: 'completado',
       fechaConfirmacion: patch.fechaConfirmacion,
       confirmadoPor: patch.confirmadoPor,
       actualizado: now,
       rankingAplicado: patch.rankingAplicado || challenge.rankingAplicado || ''
     });
+    if (!sheetSaved && !fsSaved) {
+      const upserted = saveChallengeToFirestore_(updated);
+      if (!upserted.ok) return { ok: false, msg: 'No se pudo guardar la confirmación en el servidor.' };
+    }
 
-    const saved = challengeFromRow_(found.sheet.getRange(found.rowNumber, 1, 1, 30).getValues()[0]);
+    const saved = sheetSaved
+      ? challengeFromRow_(found.sheet.getRange(found.rowNumber, 1, 1, 30).getValues()[0])
+      : updated;
     return { ok: true, challenge: publicChallenge_(saved), rankingUpdate: rankingUpdate };
   } finally {
     lock.releaseLock();
@@ -1478,10 +1575,10 @@ function disputeChallengeResult_(data) {
   lock.waitLock(10000);
 
   try {
-    const found = findChallengeRow_(text_(data.id || data.challengeId));
+    const found = findChallengeRecord_(text_(data.id || data.challengeId));
     if (!found) return { ok: false, msg: 'Desafío no encontrado.' };
 
-    const challenge = challengeFromRow_(found.sheet.getRange(found.rowNumber, 1, 1, 30).getValues()[0]);
+    const challenge = found.challenge;
     const authorization = authorizeChallengeParticipant_(data, challenge);
     if (!authorization.ok) return authorization;
     if (challenge.status !== 'resultado_pendiente') {
@@ -1496,7 +1593,20 @@ function disputeChallengeResult_(data) {
       reclamadoPor: text_(data.reclamadoPor || data.disputanteEmail || data.disputanteNombre),
       actualizado: now
     };
-    setChallengeRowPatch_(found.sheet, found.rowNumber, patch);
+    const sheetSaved = trySetChallengeRowPatch_(found, patch);
+    const updated = normalizeChallengeCompletion_(Object.assign({}, challenge, patch));
+
+    const fsSaved = updateChallengeInFirebase_(challenge.id, {
+      resultadoReclamado: 'true',
+      reclamoResultado: patch.reclamoResultado,
+      fechaReclamo: patch.fechaReclamo,
+      reclamadoPor: patch.reclamadoPor,
+      actualizado: now
+    });
+    if (!sheetSaved && !fsSaved) {
+      const upserted = saveChallengeToFirestore_(updated);
+      if (!upserted.ok) return { ok: false, msg: 'No se pudo registrar el reclamo en el servidor.' };
+    }
 
     notifyDispute_({
       challengeId: challenge.id,
@@ -1508,15 +1618,9 @@ function disputeChallengeResult_(data) {
       fecha: challenge.fecha
     });
 
-    updateChallengeInFirebase_(challenge.id, {
-      resultadoReclamado: 'true',
-      reclamoResultado: patch.reclamoResultado,
-      fechaReclamo: patch.fechaReclamo,
-      reclamadoPor: patch.reclamadoPor,
-      actualizado: now
-    });
-
-    const saved = challengeFromRow_(found.sheet.getRange(found.rowNumber, 1, 1, 30).getValues()[0]);
+    const saved = sheetSaved
+      ? challengeFromRow_(found.sheet.getRange(found.rowNumber, 1, 1, 30).getValues()[0])
+      : updated;
     return { ok: true, challenge: publicChallenge_(saved) };
   } finally {
     lock.releaseLock();
@@ -1535,10 +1639,10 @@ function adminResolveChallengeDispute_(data) {
   const lock = LockService.getScriptLock();
   lock.waitLock(15000);
   try {
-    const found = findChallengeRow_(text_(data.id));
+    const found = findChallengeRecord_(text_(data.id));
     if (!found) return { ok: false, msg: 'Desafío no encontrado.' };
 
-    const challenge = challengeFromRow_(found.sheet.getRange(found.rowNumber, 1, 1, 30).getValues()[0]);
+    const challenge = found.challenge;
     if (challenge.status !== 'resultado_pendiente') {
       return { ok: false, msg: 'Solo se puede resolver un resultado pendiente de confirmación.' };
     }
@@ -1565,15 +1669,20 @@ function adminResolveChallengeDispute_(data) {
     const updated = normalizeChallengeCompletion_({ ...challenge, ...patch });
     let rankingUpdate = { ok: true, skipped: true, msg: 'Ranking ya aplicado previamente.' };
     if (!challenge.rankingAplicado) {
-      rankingUpdate = applyChallengeResultToRanking_(updated);
-      if (rankingUpdate.ok) {
-        patch.rankingAplicado = now;
-        updated.rankingAplicado = now;
+      try {
+        rankingUpdate = applyChallengeResultToRanking_(updated);
+        if (rankingUpdate.ok) {
+          patch.rankingAplicado = now;
+          updated.rankingAplicado = now;
+        }
+      } catch (rankErr) {
+        console.warn('adminResolveChallengeDispute_ ranking update skipped:', rankErr.message);
+        rankingUpdate = { ok: false, msg: 'Disputa resuelta, pero no se pudo actualizar la planilla de ranking: ' + rankErr.message };
       }
     }
 
-    setChallengeRowPatch_(found.sheet, found.rowNumber, patch);
-    updateChallengeInFirebase_(challenge.id, {
+    const sheetSaved = trySetChallengeRowPatch_(found, patch);
+    const fsSaved = updateChallengeInFirebase_(challenge.id, {
       status: 'completado',
       marcador: patch.marcador,
       ganadorId: patch.ganadorId,
@@ -1586,8 +1695,14 @@ function adminResolveChallengeDispute_(data) {
       actualizado: now,
       rankingAplicado: patch.rankingAplicado || challenge.rankingAplicado || ''
     });
+    if (!sheetSaved && !fsSaved) {
+      const upserted = saveChallengeToFirestore_(updated);
+      if (!upserted.ok) return { ok: false, msg: 'No se pudo guardar la resolución en el servidor.' };
+    }
 
-    const saved = challengeFromRow_(found.sheet.getRange(found.rowNumber, 1, 1, 30).getValues()[0]);
+    const saved = sheetSaved
+      ? challengeFromRow_(found.sheet.getRange(found.rowNumber, 1, 1, 30).getValues()[0])
+      : updated;
     return { ok: true, challenge: publicChallenge_(saved), rankingUpdate: rankingUpdate };
   } finally {
     lock.releaseLock();
@@ -1599,7 +1714,7 @@ function setChallengeWalkover_(data) {
   lock.waitLock(15000);
 
   try {
-    const found = findChallengeRow_(text_(data.id));
+    const found = findChallengeRecord_(text_(data.id));
     if (!found) return { ok: false, msg: 'Desafío no encontrado.' };
 
     const status = text_(data.status);
@@ -1607,16 +1722,12 @@ function setChallengeWalkover_(data) {
       return { ok: false, msg: 'Tipo de W.O. inválido.' };
     }
 
-    const challenge = challengeFromRow_(found.sheet.getRange(found.rowNumber, 1, 1, 30).getValues()[0]);
+    const challenge = found.challenge;
     const authorization = authorizeChallengeParticipant_(data, challenge);
     if (!authorization.ok) return authorization;
     if (challenge.status !== 'aceptado') {
       return { ok: false, msg: 'Solo se puede marcar W.O. en un desafío aceptado.' };
     }
-    // Un W.O. declara que el rival no se presentó — no puede reclamarse
-    // antes de que siquiera empiece el horario agendado del partido. Un
-    // admin puede resolverlo en cualquier momento (p.ej. con evidencia
-    // aportada fuera del sistema).
     if (!isAdminRequest_(data) && !challengeMatchTimeHasPassed_(challenge)) {
       return { ok: false, msg: 'Aún no llega la hora agendada del partido; no se puede declarar W.O. por adelantado.' };
     }
@@ -1640,21 +1751,33 @@ function setChallengeWalkover_(data) {
     };
 
     const updated = normalizeChallengeCompletion_({ ...challenge, ...patch });
-    const rankingUpdate = applyChallengeResultToRanking_(updated);
-    if (rankingUpdate.ok) {
-      patch.rankingAplicado = now;
-      updated.rankingAplicado = now;
+    let rankingUpdate = { ok: true, skipped: true };
+    try {
+      rankingUpdate = applyChallengeResultToRanking_(updated);
+      if (rankingUpdate.ok) {
+        patch.rankingAplicado = now;
+        updated.rankingAplicado = now;
+      }
+    } catch (rankErr) {
+      console.warn('setChallengeWalkover_ ranking update skipped:', rankErr.message);
+      rankingUpdate = { ok: false, msg: 'W.O. registrado, pero no se pudo actualizar la planilla de ranking: ' + rankErr.message };
     }
 
-    setChallengeRowPatch_(found.sheet, found.rowNumber, patch);
-    updateChallengeInFirebase_(challenge.id, {
+    const sheetSaved = trySetChallengeRowPatch_(found, patch);
+    const fsSaved = updateChallengeInFirebase_(challenge.id, {
       status: status, marcador: 'W.O.', ganadorId: ganadorId,
       fechaResultado: now, fechaConfirmacion: now,
       confirmadoPor: patch.confirmadoPor, actualizado: now,
       rankingAplicado: patch.rankingAplicado || ''
     });
+    if (!sheetSaved && !fsSaved) {
+      const upserted = saveChallengeToFirestore_(updated);
+      if (!upserted.ok) return { ok: false, msg: 'No se pudo registrar el W.O. en el servidor.' };
+    }
 
-    const saved = challengeFromRow_(found.sheet.getRange(found.rowNumber, 1, 1, 30).getValues()[0]);
+    const saved = sheetSaved
+      ? challengeFromRow_(found.sheet.getRange(found.rowNumber, 1, 1, 30).getValues()[0])
+      : updated;
     return { ok: true, challenge: publicChallenge_(saved), rankingUpdate: rankingUpdate };
   } finally {
     lock.releaseLock();
@@ -1665,31 +1788,86 @@ function setChallengeWalkover_(data) {
 // 🏆 DESAFÍOS — HOJA Y UTILIDADES
 // =======================================================
 
-function getChallengesSheet_() {
+function getChallengesSheet_(options) {
+  const readOnly = Boolean(options && options.readOnly);
   const ss = SpreadsheetApp.openById(CONFIG.SHEET_MIEMBROS_ID);
   let sheet = ss.getSheetByName(' LIBRO DESAFIOS') || ss.getSheetByName('LIBRO DESAFIOS');
-  if (!sheet) sheet = ss.insertSheet(' LIBRO DESAFIOS');
+  if (!sheet) {
+    if (readOnly) return null;
+    sheet = ss.insertSheet(' LIBRO DESAFIOS');
+  }
+
+  if (readOnly) return sheet;
 
   const headers = ['id','retadorId','retadorNombre','retadorEmail','retadoId','retadoNombre','retadoEmail','genero','fecha','cancha','status','marcador','ganadorId','creado','actualizado','slot','courtId','eventId','bookingId','tipo','fechaResultado','resultadoIngresadoPor','resultadoIngresadoPorEmail','fechaConfirmacion','confirmadoPor','resultadoReclamado','reclamoResultado','fechaReclamo','reclamadoPor','rankingAplicado'];
   const first = sheet.getRange(1, 1, 1, headers.length).getValues()[0];
   if (!text_(first[0])) {
     sheet.getRange(1, 1, 1, headers.length).setValues([headers]);
   } else {
-    headers.forEach(function(header, index) {
-      if (!text_(first[index])) sheet.getRange(1, index + 1).setValue(header);
-    });
+    // En la planilla histórica A1:G1 es un título combinado ("LIBRO DE DESAFÍOS"),
+    // por lo que B1:G1 leen vacío; evitar reescribir esas celdas en cada llamada.
+    const hasMergedTitle = /libro\s+de\s+desaf/i.test(text_(first[0])) && Boolean(text_(first[7]));
+    const startIndex = hasMergedTitle ? 7 : 0;
+    for (let index = startIndex; index < headers.length; index++) {
+      if (!text_(first[index])) sheet.getRange(1, index + 1).setValue(headers[index]);
+    }
   }
   return sheet;
 }
 
-function findChallengeRow_(id) {
+function findChallengeRow_(id, options) {
   if (!id) return null;
-  const sheet = getChallengesSheet_();
+  const sheet = getChallengesSheet_(options);
+  if (!sheet) return null;
   const values = sheet.getDataRange().getValues();
   for (let i = 1; i < values.length; i++) {
     if (text_(values[i][0]) === id) return { sheet: sheet, rowNumber: i + 1 };
   }
   return null;
+}
+
+function findChallengeRecord_(id) {
+  const cleanId = text_(id);
+  if (!cleanId) return null;
+  let sheetMatch = null;
+  try {
+    const found = findChallengeRow_(cleanId, { readOnly: true });
+    if (found && found.sheet) {
+      const challenge = challengeFromRow_(found.sheet.getRange(found.rowNumber, 1, 1, 30).getValues()[0]);
+      sheetMatch = { sheet: found.sheet, rowNumber: found.rowNumber, challenge: challenge };
+    }
+  } catch (e) {
+    console.warn('findChallengeRecord_ sheet:', e.message);
+  }
+  try {
+    const fsChallenge = getChallengeFromFirestore_(cleanId);
+    if (fsChallenge) {
+      if (!sheetMatch) return { sheet: null, rowNumber: 0, challenge: fsChallenge, fromFirestore: true };
+      const sh = sheetMatch.challenge;
+      const fsStage = CHALLENGE_STATUS_STAGE[fsChallenge.status];
+      const shStage = CHALLENGE_STATUS_STAGE[sh.status];
+      const fsTime = challengeTime_(fsChallenge.actualizado || fsChallenge.creado);
+      const shTime = challengeTime_(sh.actualizado || sh.creado);
+      if ((fsStage !== undefined && shStage !== undefined && fsStage > shStage) ||
+          (fsStage === shStage && fsTime > shTime)) {
+        sheetMatch.challenge = Object.assign({}, sh, fsChallenge);
+      }
+    }
+  } catch (e) {
+    if (!sheetMatch) console.warn('findChallengeRecord_ firestore:', e.message);
+  }
+  return sheetMatch;
+}
+
+function trySetChallengeRowPatch_(found, patch) {
+  if (!found || !found.sheet || !found.rowNumber) return false;
+  try {
+    setChallengeRowPatch_(found.sheet, found.rowNumber, patch);
+    return true;
+  } catch (e) {
+    console.warn('No se pudo actualizar la planilla de desafíos:', e.message);
+    return false;
+  }
 }
 
 function challengePlayerMatchesRole_(challenge, role, ref) {
@@ -1764,11 +1942,7 @@ function validateChallengeCreation_(challenge) {
   }
 
   if (text_(challenge.tipo) === 'amistoso' || text_(challenge.tipo) === 'campeonato') {
-    // Amistoso/campeonato no tienen el límite de "un desafío activo" del
-    // ranking, pero antes tampoco tenían ningún resguardo: se podían crear
-    // invitaciones ilimitadas entre los mismos dos jugadores, cada una
-    // generando un evento real de Calendar y una reserva real en Firestore.
-    const challenges = loadAllChallenges_(getChallengesSheet_());
+    const challenges = loadAllChallengesMerged_();
     if (challenge.status === 'pendiente' && hasUnresolvedChallengeBetween_(challenges, retadorRef, retadoRef, challenge.id)) {
       return { ok: false, msg: 'Ya existe una invitación sin resolver entre estos dos jugadores.' };
     }
@@ -1776,7 +1950,7 @@ function validateChallengeCreation_(challenge) {
   }
   if (text_(challenge.tipo) === 'liga') {
     if (challenge.status !== 'pendiente') return { ok: true };
-    const challenges = loadAllChallenges_(getChallengesSheet_());
+    const challenges = loadAllChallengesMerged_();
     if (hasActiveLeagueMatch_(challenges, retadorRef, challenge.id)) {
       return { ok: false, msg: 'El retador ya tiene una invitación de liga activa.' };
     }
@@ -1805,7 +1979,7 @@ function validateChallengeCreation_(challenge) {
     return { ok: false, msg: 'Solo se puede desafiar hasta 3 posiciones superiores.' };
   }
 
-  const challenges = loadAllChallenges_(getChallengesSheet_());
+  const challenges = loadAllChallengesMerged_();
   if (hasActiveChallengeInRole_(challenges, 'retador', retadorRef, challenge.id)) {
     return { ok: false, msg: 'El retador ya tiene un desafío activo como retador.' };
   }
@@ -1984,10 +2158,37 @@ function validateMember_(email) {
   return { ok: false, msg: 'El correo no se encuentra registrado en Firebase.' };
 }
 
+/** Funcionario activo con ese correo: { staff } o null; { staff: null,
+ * connectionError } si Firestore no respondió. Se recuerda unos minutos
+ * (lo pide cada verificación de admin). */
 function findFirebaseStaffByEmail_(email) {
   const needle = text_(email).toLowerCase();
   if (!needle || !CONFIG.FIREBASE_PROJECT_ID || !CONFIG.FIREBASE_API_KEY) return null;
+  const memoKey = 'stf|' + needle;
+  if (hasExecMemo_(memoKey)) return EXEC_MEMO[memoKey];
+  const hash = cacheHash_(needle);
+  const cacheKey = hash ? 'stf_' + hash : '';
+  const cached = cacheGetJson_(cacheKey);
+  if (cached) {
+    EXEC_MEMO[memoKey] = cached.staff ? cached : null;
+    return EXEC_MEMO[memoKey];
+  }
+  const result = queryFirebaseStaffByEmail_(needle);
+  if (!result || !result.connectionError) {
+    EXEC_MEMO[memoKey] = result;
+    cachePutJson_(cacheKey, { staff: (result && result.staff) || null }, result ? 300 : 60);
+  }
+  return result;
+}
 
+function forgetCachedStaff_(email) {
+  const needle = text_(email).toLowerCase();
+  delete EXEC_MEMO['stf|' + needle];
+  const hash = cacheHash_(needle);
+  if (hash) cacheRemove_('stf_' + hash);
+}
+
+function queryFirebaseStaffByEmail_(needle) {
   try {
     const firestoreUrl = 'https://firestore.googleapis.com/v1/projects/'
       + encodeURIComponent(CONFIG.FIREBASE_PROJECT_ID)
@@ -2006,10 +2207,7 @@ function findFirebaseStaffByEmail_(email) {
         limit: 1
       }
     };
-    const response = UrlFetchApp.fetch(firestoreUrl, {
-      method: 'post', contentType: 'application/json',
-      payload: JSON.stringify(queryPayload), muteHttpExceptions: true
-    });
+    const response = UrlFetchApp.fetch(firestoreUrl, bookingFetchOptions_('post', queryPayload));
     if (response.getResponseCode() !== 200) {
       console.warn('Respuesta no exitosa de Firestore para staff (' + response.getResponseCode() + ')');
       return { staff: null, connectionError: true };
@@ -2018,7 +2216,7 @@ function findFirebaseStaffByEmail_(email) {
     for (let i = 0; i < results.length; i++) {
       if (!results[i].document) continue;
       const staff = firebaseStaffFromDocument_(results[i].document);
-      if (staff && staff.email && text_(staff.email).toLowerCase() === email && staff.activo !== false) {
+      if (staff && staff.email && text_(staff.email).toLowerCase() === needle && staff.activo !== false) {
         return { staff: staff };
       }
     }
@@ -2045,6 +2243,152 @@ function firebaseStaffFromDocument_(doc) {
     isAdmin: firestoreBool_(fields, 'isAdmin', false),
     activo: firestoreBool_(fields, 'activo', true)
   };
+}
+
+function challengeFirestoreUrl_(challengeId) {
+  return 'https://firestore.googleapis.com/v1/projects/'
+    + encodeURIComponent(CONFIG.FIREBASE_PROJECT_ID)
+    + '/databases/(default)/documents/ranking_challenges'
+    + (challengeId ? '/' + encodeURIComponent(challengeId) : '')
+    + '?key=' + encodeURIComponent(CONFIG.FIREBASE_API_KEY);
+}
+
+function challengeFromFirestore_(raw, docId) {
+  const src = raw || {};
+  return normalizeChallengeCompletion_({
+    id: text_(src.id) || text_(docId),
+    retadorId: text_(src.retadorId),
+    retadorNombre: text_(src.retadorNombre),
+    retadorEmail: text_(src.retadorEmail),
+    retadoId: text_(src.retadoId),
+    retadoNombre: text_(src.retadoNombre),
+    retadoEmail: text_(src.retadoEmail),
+    genero: text_(src.genero),
+    fecha: text_(src.fecha),
+    cancha: text_(src.cancha),
+    status: text_(src.status) || 'pendiente',
+    marcador: text_(src.marcador),
+    ganadorId: text_(src.ganadorId),
+    creado: text_(src.creado),
+    actualizado: text_(src.actualizado),
+    slot: text_(src.slot),
+    courtId: text_(src.courtId),
+    eventId: text_(src.eventId),
+    bookingId: text_(src.bookingId),
+    tipo: text_(src.tipo) || 'ranking',
+    fechaResultado: text_(src.fechaResultado),
+    resultadoIngresadoPor: text_(src.resultadoIngresadoPor),
+    resultadoIngresadoPorEmail: text_(src.resultadoIngresadoPorEmail),
+    fechaConfirmacion: text_(src.fechaConfirmacion),
+    confirmadoPor: text_(src.confirmadoPor),
+    resultadoReclamado: src.resultadoReclamado === true || text_(src.resultadoReclamado).toLowerCase() === 'true',
+    reclamoResultado: text_(src.reclamoResultado),
+    fechaReclamo: text_(src.fechaReclamo),
+    reclamadoPor: text_(src.reclamadoPor),
+    rankingAplicado: text_(src.rankingAplicado)
+  });
+}
+
+function getChallengeFromFirestore_(challengeId) {
+  if (!CONFIG.FIREBASE_PROJECT_ID || !CONFIG.FIREBASE_API_KEY || !challengeId) return null;
+  const response = UrlFetchApp.fetch(challengeFirestoreUrl_(challengeId), bookingFetchOptions_('get'));
+  const code = response.getResponseCode();
+  if (code === 404) return null;
+  if (code !== 200) throw new Error('Firestore ranking_challenges GET ' + code);
+  const body = JSON.parse(response.getContentText());
+  const raw = firestoreValueToJs_({ mapValue: { fields: body.fields || {} } }) || {};
+  return challengeFromFirestore_(raw, text_(body.name).split('/').pop() || challengeId);
+}
+
+function listChallengesFromFirestore_() {
+  if (!CONFIG.FIREBASE_PROJECT_ID || !CONFIG.FIREBASE_API_KEY) return [];
+  const list = [];
+  let pageToken = '';
+  for (let guard = 0; guard < 20; guard++) {
+    const url = 'https://firestore.googleapis.com/v1/projects/' + encodeURIComponent(CONFIG.FIREBASE_PROJECT_ID)
+      + '/databases/(default)/documents/ranking_challenges?pageSize=300&key=' + encodeURIComponent(CONFIG.FIREBASE_API_KEY)
+      + (pageToken ? '&pageToken=' + encodeURIComponent(pageToken) : '');
+    const response = UrlFetchApp.fetch(url, bookingFetchOptions_('get'));
+    if (response.getResponseCode() !== 200) {
+      throw new Error('Firestore ranking_challenges LIST ' + response.getResponseCode());
+    }
+    const body = JSON.parse(response.getContentText());
+    (body.documents || []).forEach(function(d) {
+      const raw = firestoreValueToJs_({ mapValue: { fields: d.fields || {} } }) || {};
+      const id = text_(d.name).split('/').pop();
+      list.push(challengeFromFirestore_(raw, id));
+    });
+    pageToken = body.nextPageToken || '';
+    if (!pageToken) break;
+  }
+  return list;
+}
+
+function saveChallengeToFirestore_(challenge, extra) {
+  const mirror = publicChallenge_(challenge);
+  mirror.retadorEmail = challenge.retadorEmail;
+  mirror.retadoEmail = challenge.retadoEmail;
+  Object.keys(extra || {}).forEach(function(k) { mirror[k] = extra[k]; });
+  if (!CONFIG.FIREBASE_PROJECT_ID || !CONFIG.FIREBASE_API_KEY || !challenge || !challenge.id) {
+    return { ok: false, challenge: mirror, msg: 'Falta configuración de Firestore.' };
+  }
+  try {
+    const fields = {};
+    Object.keys(mirror).forEach(function(k) { fields[k] = jsToFirestoreValue_(mirror[k]); });
+    const response = UrlFetchApp.fetch(challengeFirestoreUrl_(challenge.id), bookingFetchOptions_('patch', { fields: fields }));
+    const code = response.getResponseCode();
+    if (code >= 300) {
+      const errText = response.getContentText().substring(0, 200);
+      console.warn('Error guardando desafío en Firestore (' + challenge.id + '): ' + code + ' ' + errText);
+      return { ok: false, challenge: mirror, msg: 'Firestore rechazó el guardado (' + code + ').' };
+    }
+    return { ok: true, challenge: mirror };
+  } catch (e) {
+    console.warn('Error guardando desafío en Firestore:', e.message);
+    return { ok: false, challenge: mirror, msg: e.message };
+  }
+}
+
+function loadAllChallengesMerged_() {
+  const byId = {};
+  const order = [];
+  let sheetOk = false;
+  try {
+    const sheet = getChallengesSheet_({ readOnly: true });
+    if (sheet) {
+      sheetOk = true;
+      loadAllChallenges_(sheet).forEach(function(c) {
+        if (!c.id) return;
+        byId[c.id] = c;
+        order.push(c.id);
+      });
+    }
+  } catch (e) {
+    console.warn('loadAllChallengesMerged_ sheet:', e.message);
+  }
+  try {
+    listChallengesFromFirestore_().forEach(function(c) {
+      if (!c.id) return;
+      const existing = byId[c.id];
+      if (!existing) {
+        byId[c.id] = c;
+        order.push(c.id);
+      } else {
+        const fsStage = CHALLENGE_STATUS_STAGE[c.status];
+        const shStage = CHALLENGE_STATUS_STAGE[existing.status];
+        const fsTime = challengeTime_(c.actualizado || c.creado);
+        const shTime = challengeTime_(existing.actualizado || existing.creado);
+        if ((fsStage !== undefined && shStage !== undefined && fsStage > shStage) ||
+            (fsStage === shStage && fsTime > shTime)) {
+          byId[c.id] = Object.assign({}, existing, c);
+        }
+      }
+    });
+  } catch (e) {
+    if (!sheetOk) throw e;
+    console.warn('loadAllChallengesMerged_ firestore:', e.message);
+  }
+  return order.map(function(id) { return byId[id]; });
 }
 
 /**
@@ -2143,7 +2487,8 @@ function syncChallengesToFirestore() {
   }
 
   const updated = [];
-  loadAllChallenges_(getChallengesSheet_()).forEach(function(c) {
+  const sheet = getChallengesSheet_({ readOnly: true });
+  (sheet ? loadAllChallenges_(sheet) : []).forEach(function(c) {
     const doc = c.id && docs[c.id];
     if (!doc) return;
     const sheetStage = CHALLENGE_STATUS_STAGE[c.status];
@@ -2202,22 +2547,48 @@ function findFirebasePlayerByEmail_(email, includeInactive) {
   const needle = text_(email).toLowerCase();
   if (!needle || !CONFIG.FIREBASE_PROJECT_ID || !CONFIG.FIREBASE_API_KEY) return null;
 
+  // Una sola búsqueda (activa o inactiva) sirve para ambos casos y se
+  // recuerda unos minutos: el inicio de sesión y cada verificación de admin
+  // la pedían de nuevo, hasta 4 consultas a Firestore por petición.
+  const memoKey = 'ply|' + needle;
+  const hash = cacheHash_(needle);
+  const cacheKey = hash ? 'ply_' + hash : '';
+  let lookup = hasExecMemo_(memoKey) ? EXEC_MEMO[memoKey] : cacheGetJson_(cacheKey);
+  if (!lookup) {
+    lookup = lookupFirebasePlayerByEmail_(needle);
+    if (!lookup.connectionError) cachePutJson_(cacheKey, lookup, lookup.player ? 300 : 60);
+  }
+  if (!lookup.connectionError) EXEC_MEMO[memoKey] = lookup;
+
+  if (lookup.connectionError) return { player: null, connectionError: true };
+  if (lookup.player && (includeInactive || isFirebasePlayerActive_(lookup.player))) return { player: lookup.player };
+  return null;
+}
+
+/** Ficha con ese correo, prefiriendo una activa: { player } (player null si
+ * no hay) o { connectionError: true }. */
+function lookupFirebasePlayerByEmail_(needle) {
   const fieldsToTry = ['emailLower', 'email'];
   let lastConnectionError = false;
+  let inactive = null;
 
   for (let attempt = 0; attempt < 2; attempt++) {
     lastConnectionError = false;
     for (let i = 0; i < fieldsToTry.length; i++) {
-      const result = queryFirebasePlayerByEmailField_(fieldsToTry[i], needle, includeInactive);
-      if (result && result.player) return result;
+      const result = queryFirebasePlayerByEmailField_(fieldsToTry[i], needle, true);
+      if (result && result.player) {
+        if (isFirebasePlayerActive_(result.player)) return { player: result.player };
+        inactive = inactive || result.player;
+      }
       if (result && result.connectionError) lastConnectionError = true;
     }
-    if (!lastConnectionError) break;
+    if (!lastConnectionError || inactive) break;
     if (attempt < 1) Utilities.sleep(1500);
   }
 
+  if (inactive) return { player: inactive };
   if (lastConnectionError) return { player: null, connectionError: true };
-  return null;
+  return { player: null };
 }
 
 function queryFirebasePlayerByEmailField_(fieldPath, email, includeInactive) {
@@ -2239,10 +2610,7 @@ function queryFirebasePlayerByEmailField_(fieldPath, email, includeInactive) {
         limit: 1
       }
     };
-    const response = UrlFetchApp.fetch(firestoreUrl, {
-      method: 'post', contentType: 'application/json',
-      payload: JSON.stringify(queryPayload), muteHttpExceptions: true
-    });
+    const response = UrlFetchApp.fetch(firestoreUrl, bookingFetchOptions_('post', queryPayload));
     if (response.getResponseCode() !== 200) {
       console.warn('Respuesta no exitosa de Firestore (' + response.getResponseCode() + ')');
       return { player: null, connectionError: true };
@@ -2468,24 +2836,9 @@ function firestoreValueToJs_(value) {
  */
 function getDynamicScheduleConfig_(idToken) {
   if (!CONFIG.FIREBASE_PROJECT_ID || !CONFIG.FIREBASE_API_KEY) return null;
-  try {
-    const url = 'https://firestore.googleapis.com/v1/projects/'
-      + encodeURIComponent(CONFIG.FIREBASE_PROJECT_ID)
-      + '/databases/(default)/documents/uct_config/schedule?key='
-      + encodeURIComponent(CONFIG.FIREBASE_API_KEY);
-    // Igual que las lecturas de reservas: hay que autenticar con la
-    // identidad del propio Apps Script (scope datastore), si no Firestore
-    // rechaza la lectura por reglas de seguridad y esto cae siempre a los
-    // horarios hardcodeados de CONFIG, ignorando lo configurado por el admin.
-    const response = UrlFetchApp.fetch(url, bookingFetchOptions_('get', undefined, idToken));
-    if (response.getResponseCode() !== 200) return null;
-    const doc = JSON.parse(response.getContentText());
-    if (!doc.fields) return null;
-    return firestoreValueToJs_({ mapValue: { fields: doc.fields } });
-  } catch (e) {
-    console.warn('No se pudo leer la configuración dinámica de horarios:', e.message);
-    return null;
-  }
+  const result = getScheduleConfigPublic_(idToken);
+  if (!result.ok) console.warn('No se pudo leer la configuración dinámica de horarios:', result.msg);
+  return result.ok ? result.config : null;
 }
 
 /**
@@ -2502,17 +2855,29 @@ function getDynamicScheduleConfig_(idToken) {
  * para que el panel nunca guarde encima de una configuración que no pudo leer.
  */
 function getScheduleConfigPublic_(idToken) {
+  // Cada reserva y cada consulta de disponibilidad la leía de nuevo. Solo
+  // cambia con saveScheduleConfig_, que borra esta copia al guardar.
+  if (hasExecMemo_(SCHEDULE_CONFIG_CACHE_KEY)) return EXEC_MEMO[SCHEDULE_CONFIG_CACHE_KEY];
+  const cached = cacheGetJson_(SCHEDULE_CONFIG_CACHE_KEY);
+  if (cached) {
+    EXEC_MEMO[SCHEDULE_CONFIG_CACHE_KEY] = cached;
+    return cached;
+  }
   try {
     const url = 'https://firestore.googleapis.com/v1/projects/'
       + encodeURIComponent(CONFIG.FIREBASE_PROJECT_ID)
       + '/databases/(default)/documents/uct_config/schedule?key='
       + encodeURIComponent(CONFIG.FIREBASE_API_KEY);
+    // Autentica con la identidad del Apps Script (scope datastore): las
+    // reglas de Firestore no dejan leer este documento a los socios.
     const response = UrlFetchApp.fetch(url, bookingFetchOptions_('get', undefined, idToken));
     const code = response.getResponseCode();
-    if (code === 404) return { ok: true, config: null };
-    if (code !== 200) return { ok: false, msg: 'No se pudo leer la configuración (' + code + ').' };
-    const doc = JSON.parse(response.getContentText());
-    return { ok: true, config: doc.fields ? firestoreValueToJs_({ mapValue: { fields: doc.fields } }) : null };
+    if (code !== 200 && code !== 404) return { ok: false, msg: 'No se pudo leer la configuración (' + code + ').' };
+    const doc = code === 200 ? JSON.parse(response.getContentText()) : {};
+    const result = { ok: true, config: doc.fields ? firestoreValueToJs_({ mapValue: { fields: doc.fields } }) : null };
+    EXEC_MEMO[SCHEDULE_CONFIG_CACHE_KEY] = result;
+    cachePutJson_(SCHEDULE_CONFIG_CACHE_KEY, result, 300);
+    return result;
   } catch (e) {
     return { ok: false, msg: 'No se pudo leer la configuración: ' + e.message };
   }
@@ -2595,6 +2960,9 @@ function saveScheduleConfig_(data) {
     if (response.getResponseCode() < 200 || response.getResponseCode() >= 300) {
       return { ok: false, msg: 'No se pudo guardar la configuración: ' + response.getContentText().substring(0, 200) };
     }
+    delete EXEC_MEMO[SCHEDULE_CONFIG_CACHE_KEY];
+    cacheRemove_(SCHEDULE_CONFIG_CACHE_KEY);
+    invalidateSlotsCache_();
     // El panel usa savedFields para detectar si este backend ya conoce los campos nuevos
     return { ok: true, savedFields: Object.keys(config) };
   } catch (e) {
@@ -2705,6 +3073,9 @@ function saveBookingDocument_(booking, idToken) {
     if (code < 200 || code >= 300) {
       return { ok: false, msg: 'Firestore PATCH ' + code + ': ' + response.getContentText().substring(0, 220) };
     }
+    // Cambió la ocupación de ese día: lo ya leído o guardado queda viejo.
+    delete EXEC_MEMO['bk|' + text_(booking.date)];
+    invalidateSlotsCache_(text_(booking.date));
     return { ok: true, booking: bookingFromFirestoreDocument_(JSON.parse(response.getContentText())) };
   } catch (error) {
     return { ok: false, msg: 'No se pudo guardar la reserva: ' + error.message };
@@ -2740,9 +3111,15 @@ function queryBookingDocuments_(fieldPath, fieldValue, idToken) {
 }
 
 function getDatabaseBookingsForDate_(dateStr, idToken) {
+  // createBooking_ la pedía dos veces (límite diario y disponibilidad en
+  // vivo); dentro de una misma petición basta una, hasta que se guarde una
+  // reserva de ese día (saveBookingDocument_ borra la copia).
+  const memoKey = 'bk|' + text_(dateStr);
+  if (hasExecMemo_(memoKey)) return EXEC_MEMO[memoKey];
   const result = queryBookingDocuments_('date', dateStr, idToken);
   if (!result.ok) return result;
   result.bookings = result.bookings.filter(function(booking) { return isActiveBookingStatus_(booking.status); });
+  EXEC_MEMO[memoKey] = result;
   return result;
 }
 
@@ -3040,6 +3417,47 @@ function makeLocalDate_(dateStr, slot) {
   return new Date(dateStr + 'T' + slot + ':00' + offsetStr);
 }
 
+/**
+ * Fechas especiales de la hoja 'horarios_especiales' agrupadas por día:
+ * { 'yyyy-MM-dd': [[courtId, tipo], ...] }. Abrir la planilla tarda; como
+ * solo cambia desde adminFreeSpecialSlots_/adminRemoveSpecialSlots_ (que
+ * borran esta copia), se guarda 10 minutos. Si la hoja no se puede leer se
+ * sigue sin fechas especiales, como antes.
+ */
+function getSpecialDatesIndex_() {
+  if (hasExecMemo_(SPECIAL_DATES_CACHE_KEY)) return EXEC_MEMO[SPECIAL_DATES_CACHE_KEY];
+  const cached = cacheGetJson_(SPECIAL_DATES_CACHE_KEY);
+  if (cached) {
+    EXEC_MEMO[SPECIAL_DATES_CACHE_KEY] = cached;
+    return cached;
+  }
+  const index = {};
+  try {
+    const ss = SpreadsheetApp.openById(CONFIG.SHEET_MIEMBROS_ID);
+    const sheet = ss.getSheetByName('horarios_especiales');
+    if (sheet && sheet.getLastRow() > 1) {
+      sheet.getRange(2, 1, sheet.getLastRow() - 1, 3).getValues().forEach(function(row) {
+        const fecha = dateCellToStr_(row[0], ss);
+        const courtId = text_(row[1]);
+        if (!fecha || !courtId) return;
+        (index[fecha] = index[fecha] || []).push([courtId, text_(row[2])]);
+      });
+    }
+  } catch (error) {
+    console.warn('No se pudieron leer las fechas especiales:', error.message);
+    return index;
+  }
+  EXEC_MEMO[SPECIAL_DATES_CACHE_KEY] = index;
+  cachePutJson_(SPECIAL_DATES_CACHE_KEY, index, 600);
+  return index;
+}
+
+function forgetSpecialDates_() {
+  delete EXEC_MEMO[SPECIAL_DATES_CACHE_KEY];
+  cacheRemove_(SPECIAL_DATES_CACHE_KEY);
+  invalidateSlotsCache_();
+}
+
 function getAvailableSlots_(dateStr, idToken, courtIdFilter) {
   var offsetStr = getChileOffsetStr_(dateStr);
   var startOfDay = new Date(dateStr + 'T00:00:00' + offsetStr);
@@ -3063,21 +3481,11 @@ function getAvailableSlots_(dateStr, idToken, courtIdFilter) {
 
   const specialCourts = {};
   const closedCourts = {};
-  try {
-    const ss = SpreadsheetApp.openById(CONFIG.SHEET_MIEMBROS_ID);
-    const specialSheet = ss.getSheetByName('horarios_especiales');
-    if (specialSheet) {
-      const specialData = specialSheet.getDataRange().getValues();
-      for (let i = 1; i < specialData.length; i++) {
-        const rowFecha = dateCellToStr_(specialData[i][0], ss);
-        const rowCourt = text_(specialData[i][1]);
-        const rowTipo  = text_(specialData[i][2]);
-        if (rowFecha !== dateStr || !rowCourt) continue;
-        if (rowTipo === 'all_day') specialCourts[rowCourt] = true;
-        else if (rowTipo === 'closed') closedCourts[rowCourt] = true;
-      }
-    }
-  } catch (specialErr) { /* continuar normalmente */ }
+  const specialIndex = getSpecialDatesIndex_();
+  (specialIndex[dateStr] || []).forEach(function(entry) {
+    if (entry[1] === 'all_day') specialCourts[entry[0]] = true;
+    else if (entry[1] === 'closed') closedCourts[entry[0]] = true;
+  });
 
   const dynamicConfig = getDynamicScheduleConfig_(idToken);
   const courtSlotsSource = (dynamicConfig && dynamicConfig.courtSlots) || CONFIG.COURT_SLOTS;
@@ -3221,8 +3629,11 @@ function getAvailableSlots_(dateStr, idToken, courtIdFilter) {
 }
 
 function createBooking_(data) {
+  // El candado global se toma recién para las comprobaciones que dependen de
+  // otras reservas: validar la sesión, el socio y las reglas de anticipación
+  // no necesita bloquear a los demás que están reservando.
   const lock = LockService.getScriptLock();
-  lock.waitLock(15000);
+  let locked = false;
 
   try {
   const dateStr = text_(data.date);
@@ -3233,7 +3644,6 @@ function createBooking_(data) {
   }
   if (!CONFIG.CALENDARS[courtId]) return { ok: false, msg: 'Cancha no válida.' };
 
-  let memberCheck = validateMember_(data.email);
   const requestedEmail = text_(data.email).toLowerCase();
   const verifiedBookingEmail = verifyGoogleIdToken_(data.idToken);
   if (!verifiedBookingEmail) {
@@ -3242,6 +3652,7 @@ function createBooking_(data) {
   if (verifiedBookingEmail !== requestedEmail) {
     return { ok: false, msg: 'La identidad de la sesión no coincide con el correo de la reserva.' };
   }
+  let memberCheck = validateMember_(data.email);
   const isVerifiedAdmin = Boolean(verifiedBookingEmail && (
     (CONFIG.ADMINS.emails || []).map(function(email) { return text_(email).toLowerCase(); }).indexOf(verifiedBookingEmail) >= 0 ||
     (memberCheck.player && memberCheck.player.isAdmin === true)
@@ -3264,24 +3675,6 @@ function createBooking_(data) {
   }
 
   const dynamicConfig = getDynamicScheduleConfig_(data.idToken);
-
-  // ── Regla: Máximo de reservas por día (configurable, por defecto 1) ──
-  var maxPerDay = (dynamicConfig && Number(dynamicConfig.maxBookingsPerDay) > 0)
-    ? Number(dynamicConfig.maxBookingsPerDay) : 1;
-  if (!isVerifiedAdmin && data.email && data.date) {
-    const existingToday = getUserBookingsForDate_(data.email, data.date, data.idToken);
-    // Falla cerrado: si no se pudo comprobar el límite diario, no se debe
-    // asumir que el usuario no tiene reservas — eso saltaría la regla de
-    // negocio justo cuando Firestore está inestable.
-    if (!existingToday.ok) {
-      return { ok: false, msg: 'No se pudo comprobar tu límite de reservas diarias. Intenta nuevamente en unos segundos.' };
-    }
-    if (existingToday.bookings.length >= maxPerDay) {
-      return { ok: false, msg: maxPerDay === 1
-        ? 'Ya tienes una reserva para este día. Solo se permite 1 reserva diaria por jugador.'
-        : 'Ya alcanzaste el máximo de ' + maxPerDay + ' reservas para este día.' };
-    }
-  }
 
   // ── Regla: Anticipación máxima según tipo de usuario (configurable) ──
   var MAX_ADVANCE_MS_BACKEND = {
@@ -3320,6 +3713,27 @@ function createBooking_(data) {
   var dayOfWeek = parseInt(Utilities.formatDate(noonUTC, 'America/Santiago', 'u'), 10) % 7;
   if (!isVerifiedAdmin && isClassBlockSlot_(getClassBlocks_(dynamicConfig), courtId, dayOfWeek, slot)) {
     return { ok: false, msg: "Este horario está reservado para Clases UCTenis." };
+  }
+
+  lock.waitLock(15000);
+  locked = true;
+
+  // ── Regla: Máximo de reservas por día (configurable, por defecto 1) ──
+  var maxPerDay = (dynamicConfig && Number(dynamicConfig.maxBookingsPerDay) > 0)
+    ? Number(dynamicConfig.maxBookingsPerDay) : 1;
+  if (!isVerifiedAdmin && data.email && data.date) {
+    const existingToday = getUserBookingsForDate_(data.email, data.date, data.idToken);
+    // Falla cerrado: si no se pudo comprobar el límite diario, no se debe
+    // asumir que el usuario no tiene reservas — eso saltaría la regla de
+    // negocio justo cuando Firestore está inestable.
+    if (!existingToday.ok) {
+      return { ok: false, msg: 'No se pudo comprobar tu límite de reservas diarias. Intenta nuevamente en unos segundos.' };
+    }
+    if (existingToday.bookings.length >= maxPerDay) {
+      return { ok: false, msg: maxPerDay === 1
+        ? 'Ya tienes una reserva para este día. Solo se permite 1 reserva diaria por jugador.'
+        : 'Ya alcanzaste el máximo de ' + maxPerDay + ' reservas para este día.' };
+    }
   }
 
   // Fuente única de verdad: vuelve a comprobar horario regular, fechas
@@ -3424,7 +3838,7 @@ function createBooking_(data) {
     };
   }
   } finally {
-    lock.releaseLock();
+    if (locked) lock.releaseLock();
   }
 }
 
@@ -3820,6 +4234,18 @@ function normalizeCategory_(value) {
 function verifyGoogleIdToken_(idToken) {
   const token = text_(idToken);
   if (!token || !CONFIG.FIREBASE_API_KEY) return null;
+  // Una misma petición verificaba el token hasta 4 veces (permiso de
+  // jugador, de admin, de comisión…). Se verifica una vez y se recuerda por
+  // unos minutos, nunca más allá de su vencimiento.
+  const memoKey = 'tok|' + token;
+  if (hasExecMemo_(memoKey)) return EXEC_MEMO[memoKey];
+  const hash = cacheHash_(token);
+  const cacheKey = hash ? 'tok_' + hash : '';
+  const cached = cacheGetJson_(cacheKey);
+  if (cached && cached.email && (!cached.exp || cached.exp * 1000 > Date.now())) {
+    EXEC_MEMO[memoKey] = cached.email;
+    return cached.email;
+  }
   try {
     const url = 'https://identitytoolkit.googleapis.com/v1/accounts:lookup?key=' + encodeURIComponent(CONFIG.FIREBASE_API_KEY);
     const response = UrlFetchApp.fetch(url, {
@@ -3832,7 +4258,12 @@ function verifyGoogleIdToken_(idToken) {
     const body = JSON.parse(response.getContentText());
     const account = body.users && body.users[0];
     if (!account || !account.email) return null;
-    return text_(account.email).toLowerCase();
+    const email = text_(account.email).toLowerCase();
+    EXEC_MEMO[memoKey] = email;
+    const exp = idTokenExpiry_(token);
+    const ttl = exp ? Math.min(600, exp - Date.now() / 1000 - 30) : 300;
+    if (ttl > 5) cachePutJson_(cacheKey, { email: email, exp: exp }, ttl);
+    return email;
   } catch (error) {
     console.warn('Error verificando idToken de Google:', error.message);
     return null;
@@ -3925,15 +4356,14 @@ function getRanking_() {
 
 function getChallengeStatsByPlayer_() {
   const stats = {};
-  const sheet = getChallengesSheet_();
-  const values = sheet.getDataRange().getValues();
+  const challenges = loadAllChallengesMerged_();
   function ensure(id) {
     if (!id) return null;
     if (!stats[id]) stats[id] = { pts: 0, pj: 0, pg: 0, pp: 0 };
     return stats[id];
   }
-  for (let i = 1; i < values.length; i++) {
-    const challenge = challengeFromRow_(values[i]);
+  for (let i = 0; i < challenges.length; i++) {
+    const challenge = challenges[i];
     if (['completado','wo_retador','wo_retado'].indexOf(challenge.status) < 0) continue;
     const retador = ensure(challenge.retadorId);
     const retado = ensure(challenge.retadoId);
@@ -3949,6 +4379,125 @@ function getChallengeStatsByPlayer_() {
     if (challenge.ganadorId === challenge.retadoId) retador.pp += 1;
   }
   return stats;
+}
+
+// =======================================================
+// ⚡ CACHÉ — VELOCIDAD
+// =======================================================
+// Cada consulta a Google o a Firestore tarda entre 0,3 y 1 segundo. Dos
+// niveles evitan repetirlas:
+//  · EXEC_MEMO dura solo la ejecución en curso (cada petición web o
+//    activador parte con uno vacío): una misma petición ya no verifica la
+//    sesión ni busca al socio varias veces.
+//  · CacheService comparte resultados entre peticiones durante unos
+//    minutos (sesión verificada, ficha del socio, horarios, fechas
+//    especiales y disponibilidad de un día).
+// Solo se guardan respuestas correctas, nunca errores de conexión, y lo que
+// cambia desde el backend borra su entrada al guardarse.
+const EXEC_MEMO = {};
+const SCHEDULE_CONFIG_CACHE_KEY = 'cfg_schedule';
+const SPECIAL_DATES_CACHE_KEY = 'special_dates';
+const SLOTS_CACHE_SECONDS = 45;
+
+function scriptCache_() {
+  try {
+    return typeof CacheService !== 'undefined' ? CacheService.getScriptCache() : null;
+  } catch (e) {
+    return null;
+  }
+}
+
+function cacheGetJson_(key) {
+  const cache = key ? scriptCache_() : null;
+  if (!cache) return null;
+  try {
+    const raw = cache.get(key);
+    return raw ? JSON.parse(raw) : null;
+  } catch (e) {
+    return null;
+  }
+}
+
+function cachePutJson_(key, value, seconds) {
+  const cache = key ? scriptCache_() : null;
+  if (!cache) return;
+  try {
+    const raw = JSON.stringify(value);
+    // CacheService no acepta valores de más de 100 KB.
+    if (raw.length < 95000) cache.put(key, raw, Math.max(1, Math.min(21600, Math.floor(seconds))));
+  } catch (e) {}
+}
+
+function cacheRemove_(key) {
+  const cache = key ? scriptCache_() : null;
+  if (!cache) return;
+  try { cache.remove(key); } catch (e) {}
+}
+
+/** Clave corta y segura para CacheService (máx. 250 caracteres). */
+function cacheHash_(value) {
+  try {
+    return Utilities.base64EncodeWebSafe(
+      Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, String(value), Utilities.Charset.UTF_8)
+    );
+  } catch (e) {
+    return '';
+  }
+}
+
+function hasExecMemo_(key) {
+  return Object.prototype.hasOwnProperty.call(EXEC_MEMO, key);
+}
+
+/** Segundos epoch en que vence un ID token (campo exp del JWT), o 0. */
+function idTokenExpiry_(token) {
+  try {
+    let part = String(token).split('.')[1] || '';
+    while (part.length % 4) part += '=';
+    const payload = JSON.parse(Utilities.newBlob(Utilities.base64DecodeWebSafe(part)).getDataAsString());
+    return Number(payload.exp) || 0;
+  } catch (e) {
+    return 0;
+  }
+}
+
+// La disponibilidad de un día se guarda bajo una clave que incluye una
+// versión general (cambia al tocar horarios o fechas especiales) y otra del
+// día (cambia con cada reserva o cancelación de ese día). Así, una respuesta
+// que se estaba calculando justo cuando alguien reservó queda guardada bajo
+// una clave vieja que nadie vuelve a leer.
+function slotsCacheKey_(dateStr) {
+  const cache = scriptCache_();
+  if (!cache || !/^\d{4}-\d{2}-\d{2}$/.test(text_(dateStr))) return '';
+  try {
+    const versions = cache.getAll(['slots_gen', 'slots_ver_' + dateStr]);
+    return 'slots_' + (versions['slots_gen'] || '0') + '_' + (versions['slots_ver_' + dateStr] || '0') + '_' + dateStr;
+  } catch (e) {
+    return '';
+  }
+}
+
+/** Invalida la disponibilidad guardada de un día, o de todos si no se indica. */
+function invalidateSlotsCache_(dateStr) {
+  const cache = scriptCache_();
+  if (!cache) return;
+  try {
+    cache.put(dateStr ? 'slots_ver_' + dateStr : 'slots_gen', String(Date.now()), 21600);
+  } catch (e) {}
+}
+
+/** get_available_slots de la web: igual que getAvailableSlots_, pero repite
+ * la respuesta de un mismo día durante SLOTS_CACHE_SECONDS. Reservar sigue
+ * comprobando la disponibilidad en vivo (createBooking_). */
+function getAvailableSlotsCached_(dateStr, idToken) {
+  const key = slotsCacheKey_(dateStr);
+  const cached = cacheGetJson_(key);
+  if (cached) return cached;
+  const result = getAvailableSlots_(dateStr, idToken);
+  const complete = result && result.ok && result.bookingSource === 'database' &&
+    Object.keys(result.courts || {}).every(function(courtId) { return Array.isArray(result.courts[courtId]); });
+  if (complete) cachePutJson_(key, result, SLOTS_CACHE_SECONDS);
+  return result;
 }
 
 // =======================================================
@@ -4039,15 +4588,14 @@ function photoFor_(id, value) {
  * Instalar como trigger: Tiempo → Día → entre 8 y 9 AM
  */
 function sendChallengeReminders() {
-  const sheet = getChallengesSheet_();
-  const values = sheet.getDataRange().getValues();
+  const challenges = loadAllChallengesMerged_();
   const tomorrow = new Date();
   tomorrow.setDate(tomorrow.getDate() + 1);
   const tomorrowStr = Utilities.formatDate(tomorrow, 'America/Santiago', 'yyyy-MM-dd');
   const RANKING_URL = 'https://uctenis.github.io/reservas-canchas/ranking.html#desafios';
 
-  for (let i = 1; i < values.length; i++) {
-    const challenge = challengeFromRow_(values[i]);
+  for (let i = 0; i < challenges.length; i++) {
+    const challenge = challenges[i];
     if (challenge.status !== 'aceptado') continue;
     if (!challenge.fecha || challenge.fecha.substring(0, 10) !== tomorrowStr) continue;
 
@@ -4088,14 +4636,13 @@ function sendChallengeReminders() {
  * Instalar como trigger: Tiempo → Día → entre 12 y 13 PM (además del de las 8 AM)
  */
 function sendExpiringChallengeAlerts() {
-  const sheet = getChallengesSheet_();
-  const values = sheet.getDataRange().getValues();
+  const challenges = loadAllChallengesMerged_();
   const now = new Date().getTime();
   const WARN_BEFORE_MS = 12 * 60 * 60 * 1000;
   const RANKING_URL = 'https://uctenis.github.io/reservas-canchas/ranking.html#desafios';
 
-  for (let i = 1; i < values.length; i++) {
-    const challenge = challengeFromRow_(values[i]);
+  for (let i = 0; i < challenges.length; i++) {
+    const challenge = challenges[i];
     if (challenge.status !== 'pendiente' || !challenge.retadoEmail) continue;
     const createdAt = challengeTime_(challenge.creado || challenge.actualizado);
     if (!createdAt) continue;
@@ -4266,8 +4813,7 @@ function runDailyTrigger() {
  * Instalar como trigger: Tiempo → Semana → Lunes → entre 8 y 9 AM
  */
 function sendWeeklyChallengesSummary() {
-  const sheet = getChallengesSheet_();
-  const values = sheet.getDataRange().getValues();
+  const challenges = loadAllChallengesMerged_();
   const adminEmails = (CONFIG.ADMINS.emails || []).filter(Boolean).join(',');
   if (!adminEmails) return;
   const now = new Date();
@@ -4275,8 +4821,8 @@ function sendWeeklyChallengesSummary() {
   const RANKING_URL = 'https://uctenis.github.io/reservas-canchas/ranking.html#desafios';
 
   const completados = [], activos = [], disputados = [];
-  for (let i = 1; i < values.length; i++) {
-    const c = challengeFromRow_(values[i]);
+  for (let i = 0; i < challenges.length; i++) {
+    const c = challenges[i];
     if (!c.id) continue;
     const tipo = text_(c.tipo) === 'amistoso' ? '[Amistoso]' : (text_(c.tipo) === 'liga' ? '[Liga]' : '[Ranking]');
     if (['completado','wo_retado','wo_retador'].indexOf(c.status) >= 0) {
@@ -4317,8 +4863,7 @@ function sendWeeklyChallengesSummary() {
  * Instalar como trigger: Tiempo → Mes → Día 1 → entre 8 y 9 AM
  */
 function sendMonthlyPlayerStats() {
-  const sheet = getChallengesSheet_();
-  const values = sheet.getDataRange().getValues();
+  const challenges = loadAllChallengesMerged_();
   const now = new Date();
   const firstOfThisMonth = new Date(now.getFullYear(), now.getMonth(), 1);
   const firstOfLastMonth = new Date(now.getFullYear(), now.getMonth() - 1, 1);
@@ -4332,8 +4877,8 @@ function sendMonthlyPlayerStats() {
     if (!stats[email]) stats[email] = { nombre: nombre || email, pj: 0, pg: 0, pp: 0 };
   }
 
-  for (let i = 1; i < values.length; i++) {
-    const c = challengeFromRow_(values[i]);
+  for (let i = 0; i < challenges.length; i++) {
+    const c = challenges[i];
     if (['completado','wo_retado','wo_retador'].indexOf(c.status) < 0) continue;
     const at = new Date(c.fechaConfirmacion || c.actualizado || '');
     if (isNaN(at) || at < firstOfLastMonth || at >= firstOfThisMonth) continue;
@@ -4847,6 +5392,7 @@ function adminCreateStaff_(data) {
   });
 
   if (!fbResult.ok) return fbResult;
+  forgetCachedStaff_(email);
 
   // Email de bienvenida al funcionario
   try {
@@ -5842,7 +6388,13 @@ function leagueAcceptProposal_(data) {
     fechaConfirmacion: '', confirmadoPor: '', resultadoReclamado: false, reclamoResultado: '',
     fechaReclamo: '', reclamadoPor: '', rankingAplicado: ''
   });
-  getChallengesSheet_().appendRow(challengeToRow_(challenge));
+  let sheetSaved = false;
+  try {
+    getChallengesSheet_().appendRow(challengeToRow_(challenge));
+    sheetSaved = true;
+  } catch (sheetErr) {
+    console.warn('leagueAcceptProposal_ sheet write skipped:', sheetErr.message);
+  }
 
   const invite = createChallengeCalendarInvite_({
     challengeId: challenge.id, retadorNombre: challenge.retadorNombre, retadorEmail: challenge.retadorEmail,
@@ -5851,12 +6403,16 @@ function leagueAcceptProposal_(data) {
     courtId: option.courtId, bookingId: challenge.bookingId, tipo: 'liga'
   });
 
-  const mirror = mirrorLeagueChallenge_(challenge, {
+  const savedFs = saveChallengeToFirestore_(challenge, {
     courtLabel: courtName,
     ligaTemporada: text_(proposal.temporada),
     ligaFecha: Number(proposal.fecha) || 0,
     propuestaId: proposal.id
   });
+  if (!sheetSaved && !savedFs.ok) {
+    return { ok: false, msg: 'No se pudo registrar el partido de liga: ' + (savedFs.msg || 'error de almacenamiento') };
+  }
+  const mirror = savedFs.challenge;
 
   proposal.status = 'aceptada';
   proposal.respondedAt = now;
@@ -5918,16 +6474,29 @@ function leagueAdminSchedule_(data) {
       }
     }
 
-    // Invitación o partido agendado que ya existía entre ambos.
-    const sheet = getChallengesSheet_();
-    const values = sheet.getDataRange().getValues();
+    // Invitación o partido agendado que ya existía entre ambos (planilla y Firestore).
+    let sheet = null;
+    const sheetRowById = {};
+    try {
+      sheet = getChallengesSheet_({ readOnly: true });
+      if (sheet) {
+        const sheetValues = sheet.getDataRange().getValues();
+        for (let i = 1; i < sheetValues.length; i++) {
+          const rowId = text_(sheetValues[i][0]);
+          if (rowId) sheetRowById[rowId] = i + 1;
+        }
+      }
+    } catch (e) {
+      console.warn('leagueAdminSchedule_ sheet read skipped:', e.message);
+    }
+    const allChallenges = loadAllChallengesMerged_();
     let existing = null;
-    for (let i = 1; i < values.length; i++) {
-      const c = challengeFromRow_(values[i]);
+    for (let i = 0; i < allChallenges.length; i++) {
+      const c = allChallenges[i];
       if (!c.id || text_(c.tipo) !== 'liga' || ['pendiente', 'aceptado'].indexOf(c.status) < 0) continue;
       const involves = (challengePlayerMatchesRole_(c, 'retador', A) && challengePlayerMatchesRole_(c, 'retado', B)) ||
         (challengePlayerMatchesRole_(c, 'retador', B) && challengePlayerMatchesRole_(c, 'retado', A));
-      if (involves) { existing = { rowNumber: i + 1, challenge: c }; break; }
+      if (involves) { existing = { rowNumber: sheetRowById[c.id] || 0, challenge: c }; break; }
     }
 
     const now = new Date().toISOString();
@@ -5959,16 +6528,24 @@ function leagueAdminSchedule_(data) {
     }
 
     let challenge;
+    let sheetSaved = false;
     const patch = { fecha: dateStr, slot: slot, courtId: courtId, cancha: courtName, bookingId: bookingId, status: 'aceptado', actualizado: now };
     if (existing) {
       const old = existing.challenge;
       if (old.bookingId && old.bookingId !== bookingId) {
         try { releaseChallengeBooking_(old.bookingId, old.courtId); } catch (e) { console.warn('Liberar cancha anterior del partido de liga:', e.message); }
       }
-      setChallengeRowPatch_(sheet, existing.rowNumber, { status: 'aceptado', actualizado: now });
-      sheet.getRange(existing.rowNumber, 9, 1, 2).setValues([[dateStr, courtName]]);
-      sheet.getRange(existing.rowNumber, 16, 1, 2).setValues([[slot, courtId]]);
-      sheet.getRange(existing.rowNumber, 19).setValue(bookingId);
+      if (sheet && existing.rowNumber) {
+        try {
+          setChallengeRowPatch_(sheet, existing.rowNumber, { status: 'aceptado', actualizado: now });
+          sheet.getRange(existing.rowNumber, 9, 1, 2).setValues([[dateStr, courtName]]);
+          sheet.getRange(existing.rowNumber, 16, 1, 2).setValues([[slot, courtId]]);
+          sheet.getRange(existing.rowNumber, 19).setValue(bookingId);
+          sheetSaved = true;
+        } catch (sheetErr) {
+          console.warn('leagueAdminSchedule_ sheet update skipped:', sheetErr.message);
+        }
+      }
       challenge = Object.assign({}, old, patch);
     } else {
       challenge = normalizeChallengeCompletion_(Object.assign({
@@ -5980,7 +6557,12 @@ function leagueAdminSchedule_(data) {
         fechaConfirmacion: '', confirmadoPor: '', resultadoReclamado: false, reclamoResultado: '',
         fechaReclamo: '', reclamadoPor: '', rankingAplicado: ''
       }, patch));
-      sheet.appendRow(challengeToRow_(challenge));
+      try {
+        getChallengesSheet_().appendRow(challengeToRow_(challenge));
+        sheetSaved = true;
+      } catch (sheetErr) {
+        console.warn('leagueAdminSchedule_ sheet append skipped:', sheetErr.message);
+      }
     }
     if (booking) {
       booking.challengeId = challenge.id;
@@ -6009,12 +6591,16 @@ function leagueAdminSchedule_(data) {
     } catch (e) { console.warn('No se pudieron cerrar las propuestas pendientes:', e.message); }
 
     const fechaNum = Number(data.ligaFecha) || 0;
-    const mirror = mirrorLeagueChallenge_(challenge, {
+    const savedFs = saveChallengeToFirestore_(challenge, {
       courtLabel: courtName,
       ligaTemporada: text_(data.temporada),
       ligaFecha: fechaNum,
       agendadoPor: adminEmail
     });
+    if (!sheetSaved && !savedFs.ok) {
+      return { ok: false, msg: 'No se pudo guardar el partido de liga: ' + (savedFs.msg || 'error de almacenamiento') };
+    }
+    const mirror = savedFs.challenge;
 
     // Correo de confirmación con la hora a cada jugador (y copia a quien
     // agendó). Si se cambió la hora de un partido ya agendado, se dice cuál
@@ -6078,16 +6664,33 @@ function adminCancelBooking_(data) {
     if (!isActiveBookingStatus_(booking.status)) return { ok: false, msg: 'Esa reserva ya estaba cancelada.' };
 
     // Partido asociado a la reserva (desafío, amistoso o liga).
-    const sheet = getChallengesSheet_();
-    const values = sheet.getDataRange().getValues();
-    let linked = null;
-    for (let i = 1; i < values.length; i++) {
-      const c = challengeFromRow_(values[i]);
-      if (!c.id) continue;
-      if ((booking.challengeId && c.id === text_(booking.challengeId)) || (c.bookingId && c.bookingId === bookingId)) {
-        linked = { rowNumber: i + 1, challenge: c };
-        if (['pendiente', 'aceptado'].indexOf(c.status) >= 0) break;
+    let sheet = null;
+    const sheetRowById = {};
+    try {
+      sheet = getChallengesSheet_({ readOnly: true });
+      if (sheet) {
+        const sheetValues = sheet.getDataRange().getValues();
+        for (let i = 1; i < sheetValues.length; i++) {
+          const rowId = text_(sheetValues[i][0]);
+          if (rowId) sheetRowById[rowId] = i + 1;
+        }
       }
+    } catch (e) {
+      console.warn('adminCancelBooking_ sheet read skipped:', e.message);
+    }
+    let linked = null;
+    try {
+      const allChallenges = loadAllChallengesMerged_();
+      for (let i = 0; i < allChallenges.length; i++) {
+        const c = allChallenges[i];
+        if (!c.id) continue;
+        if ((booking.challengeId && c.id === text_(booking.challengeId)) || (c.bookingId && c.bookingId === bookingId)) {
+          linked = { sheet: sheet, rowNumber: sheetRowById[c.id] || 0, challenge: c };
+          if (['pendiente', 'aceptado'].indexOf(c.status) >= 0) break;
+        }
+      }
+    } catch (e) {
+      console.warn('adminCancelBooking_ challenge lookup skipped:', e.message);
     }
     const isLeague = text_(booking.matchType) === 'liga' || Boolean(linked && text_(linked.challenge.tipo) === 'liga');
     if (!isAdminRequest_(data) && !(isLeague && isLeagueAdminRequest_(data.idToken))) {
@@ -6121,7 +6724,7 @@ function adminCancelBooking_(data) {
     let challenge = null;
     if (linked && ['pendiente', 'aceptado'].indexOf(linked.challenge.status) >= 0) {
       challenge = linked.challenge;
-      setChallengeRowPatch_(sheet, linked.rowNumber, { status: 'eliminado', actualizado: now });
+      trySetChallengeRowPatch_(linked, { status: 'eliminado', actualizado: now });
       challenge.status = 'eliminado';
       challenge.actualizado = now;
       updateChallengeInFirebase_(challenge.id, { status: 'eliminado', actualizado: now });
@@ -6159,18 +6762,7 @@ function adminCancelBooking_(data) {
 /** Espejo en Firestore de un partido de liga (lo que leen la página de la
  * liga y la portada). Devuelve el registro público con los correos. */
 function mirrorLeagueChallenge_(challenge, extra) {
-  const mirror = publicChallenge_(challenge);
-  mirror.retadorEmail = challenge.retadorEmail;
-  mirror.retadoEmail = challenge.retadoEmail;
-  Object.keys(extra || {}).forEach(function(k) { mirror[k] = extra[k]; });
-  try {
-    const fields = {};
-    Object.keys(mirror).forEach(function(k) { fields[k] = jsToFirestoreValue_(mirror[k]); });
-    UrlFetchApp.fetch('https://firestore.googleapis.com/v1/projects/' + encodeURIComponent(CONFIG.FIREBASE_PROJECT_ID)
-      + '/databases/(default)/documents/ranking_challenges/' + encodeURIComponent(challenge.id)
-      + '?key=' + encodeURIComponent(CONFIG.FIREBASE_API_KEY), bookingFetchOptions_('patch', { fields: fields }));
-  } catch (e) { console.warn('Espejo Firestore del partido de liga:', e.message); }
-  return mirror;
+  return saveChallengeToFirestore_(challenge, extra).challenge;
 }
 
 /** Valida los sets de un partido de liga ([{a, b}], games de cada jugador).
@@ -6245,17 +6837,31 @@ function leagueRecordResult_(data) {
   const lock = LockService.getScriptLock();
   lock.waitLock(15000);
   try {
-    const sheet = getChallengesSheet_();
-    const values = sheet.getDataRange().getValues();
+    let sheet = null;
+    const sheetRowById = {};
+    try {
+      sheet = getChallengesSheet_({ readOnly: true });
+      if (sheet) {
+        const values = sheet.getDataRange().getValues();
+        for (let i = 1; i < values.length; i++) {
+          const rowId = text_(values[i][0]);
+          if (rowId) sheetRowById[rowId] = i + 1;
+        }
+      }
+    } catch (sheetReadErr) {
+      console.warn('leagueRecordResult_ sheet read skipped:', sheetReadErr.message);
+    }
+
+    const allChallenges = loadAllChallengesMerged_();
     let existing = null;
-    for (let i = 1; i < values.length; i++) {
-      const c = challengeFromRow_(values[i]);
+    for (let i = 0; i < allChallenges.length; i++) {
+      const c = allChallenges[i];
       if (!c.id || text_(c.tipo) !== 'liga') continue;
       if (['eliminado', 'rechazado', 'vencido'].indexOf(c.status) >= 0) continue;
       const involves = (challengePlayerMatchesRole_(c, 'retador', A) && challengePlayerMatchesRole_(c, 'retado', B)) ||
         (challengePlayerMatchesRole_(c, 'retador', B) && challengePlayerMatchesRole_(c, 'retado', A));
       if (!involves) continue;
-      if (c.status === 'pendiente' || c.status === 'aceptado') { existing = { rowNumber: i + 1, challenge: c }; continue; }
+      if (c.status === 'pendiente' || c.status === 'aceptado') { existing = { rowNumber: sheetRowById[c.id] || 0, challenge: c }; continue; }
       if (c.status === 'resultado_pendiente' || !temporadaInicio || text_(c.fecha || c.fechaResultado) >= temporadaInicio) {
         return { ok: false, msg: 'Este partido ya tiene un resultado anotado. Si no es correcto, reclámalo desde Ranking › Mis desafíos.' };
       }
@@ -6287,9 +6893,17 @@ function leagueRecordResult_(data) {
     };
 
     let challenge;
+    let sheetSaved = false;
     if (existing) {
-      setChallengeRowPatch_(sheet, existing.rowNumber, result);
-      sheet.getRange(existing.rowNumber, 9).setValue(fecha);
+      if (sheet && existing.rowNumber) {
+        try {
+          setChallengeRowPatch_(sheet, existing.rowNumber, result);
+          sheet.getRange(existing.rowNumber, 9).setValue(fecha);
+          sheetSaved = true;
+        } catch (sheetWriteErr) {
+          console.warn('leagueRecordResult_ sheet update skipped:', sheetWriteErr.message);
+        }
+      }
       challenge = Object.assign({}, existing.challenge, result, { fecha: fecha });
       // Jugaron antes de la hora reservada: se libera esa cancha.
       if (challenge.bookingId && text_(existing.challenge.fecha) > today) {
@@ -6303,15 +6917,24 @@ function leagueRecordResult_(data) {
         genero: text_(data.genero), fecha: fecha, cancha: '', creado: now,
         slot: '', courtId: '', eventId: '', bookingId: '', rankingAplicado: ''
       }, result);
-      sheet.appendRow(challengeToRow_(challenge));
+      try {
+        getChallengesSheet_().appendRow(challengeToRow_(challenge));
+        sheetSaved = true;
+      } catch (sheetWriteErr) {
+        console.warn('leagueRecordResult_ sheet append skipped:', sheetWriteErr.message);
+      }
     }
 
-    const mirror = mirrorLeagueChallenge_(challenge, {
+    const savedFs = saveChallengeToFirestore_(challenge, {
       ligaTemporada: text_(data.temporada),
       ligaFecha: Number(data.ligaFecha) || 0,
       inconcluso: inconcluso,
       resultadoIngresadoPorNombre: byCommission ? 'Comisión organizadora' : (email === A.email ? A.nombre : B.nombre)
     });
+    if (!sheetSaved && !savedFs.ok) {
+      return { ok: false, msg: 'No se pudo guardar el resultado: ' + (savedFs.msg || 'error de permisos en el servidor.') };
+    }
+    const mirror = savedFs.challenge;
 
     // Aviso a ambos jugadores, con el marcador desde la óptica del ganador.
     const winnerScore = sets.map(function(set) { return check.winner === 'a' ? set.a + '-' + set.b : set.b + '-' + set.a; }).join(', ');
@@ -6389,11 +7012,10 @@ const LEAGUE_RESULT_REMINDER_HOURS = 3;
 function sendLeagueResultReminders() {
   try { syncChallengesToFirestore(); } catch (e) { console.error('syncChallengesToFirestore:', e.message); }
   const nowMs = Date.now();
-  const sheet = getChallengesSheet_();
-  const values = sheet.getDataRange().getValues();
+  const challenges = loadAllChallengesMerged_();
   let sent = 0;
-  for (let i = 1; i < values.length; i++) {
-    const c = challengeFromRow_(values[i]);
+  for (let i = 0; i < challenges.length; i++) {
+    const c = challenges[i];
     if (!c.id || text_(c.tipo) !== 'liga' || c.status !== 'aceptado') continue;
     if (!/^\d{4}-\d{2}-\d{2}$/.test(text_(c.fecha)) || !/^\d{1,2}:\d{2}$/.test(text_(c.slot))) continue;
     const dueMs = makeLocalDate_(c.fecha, c.slot).getTime() + LEAGUE_RESULT_REMINDER_HOURS * 3600000;
@@ -6412,7 +7034,7 @@ function sendLeagueResultReminders() {
       if (ok) sent++;
     });
   }
-  sent += sendLeagueConfirmReminders_(values);
+  sent += sendLeagueConfirmReminders_(challenges);
   return { ok: true, sent: sent };
 }
 
@@ -6441,9 +7063,9 @@ function sendLeagueConfirmReminder_(c, byCommission) {
  * data: { idToken, id } */
 function leagueRemindResult_(data) {
   if (!isLeagueAdminRequest_(data && data.idToken)) return { ok: false, msg: 'Solo la comisión organizadora puede pedir confirmaciones.' };
-  const found = findChallengeRow_(text_(data.id));
+  const found = findChallengeRecord_(text_(data.id));
   if (!found) return { ok: false, msg: 'Partido no encontrado.' };
-  const c = challengeFromRow_(found.sheet.getRange(found.rowNumber, 1, 1, 30).getValues()[0]);
+  const c = found.challenge;
   if (text_(c.tipo) !== 'liga') return { ok: false, msg: 'No es un partido de liga.' };
   if (c.status !== 'resultado_pendiente') return { ok: false, msg: 'Ese resultado ya no está esperando confirmación.' };
   if (isChallengeResultDisputed_(c)) return { ok: false, msg: 'El resultado está reclamado: resuélvelo desde el panel del Ranking.' };
@@ -6452,12 +7074,12 @@ function leagueRemindResult_(data) {
 
 /** Resultados de liga sin confirmar a las 12 h: un recordatorio automático
  * al rival (corre dentro de sendLeagueResultReminders). */
-function sendLeagueConfirmReminders_(values) {
+function sendLeagueConfirmReminders_(items) {
   const nowMs = Date.now();
   let sent = 0;
-  for (let i = 1; i < values.length; i++) {
-    const c = challengeFromRow_(values[i]);
-    if (!c.id || text_(c.tipo) !== 'liga' || c.status !== 'resultado_pendiente' || isChallengeResultDisputed_(c)) continue;
+  for (let i = 0; i < items.length; i++) {
+    const c = Array.isArray(items[i]) ? challengeFromRow_(items[i]) : items[i];
+    if (!c || !c.id || text_(c.tipo) !== 'liga' || c.status !== 'resultado_pendiente' || isChallengeResultDisputed_(c)) continue;
     const ageMs = nowMs - new Date(c.fechaResultado || c.actualizado).getTime();
     if (!(ageMs >= CHALLENGE_RESULT_CONFIRM_MS / 2 && ageMs < CHALLENGE_RESULT_CONFIRM_MS)) continue;
     if (!leagueOnce_('liga_confirmar_' + c.id)) continue;
@@ -6526,7 +7148,7 @@ function sendLeagueNotifications() {
   const season = L.getSeason();
   const today = L.todayIso();
   const players = leagueAllPlayers_();
-  const challenges = loadAllChallenges_(getChallengesSheet_());
+  const challenges = loadAllChallengesMerged_();
   let pending = [];
   try { pending = listPendingLeagueProposals_(); } catch (e) { console.warn(e.message); }
   const byEmail = {};

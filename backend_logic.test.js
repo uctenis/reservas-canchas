@@ -447,6 +447,151 @@ function testDetectCourtFromEventStrictModeFailsClosed() {
   assert.equal(context.detectCourtFromEvent_(ambiguousEvent, true), null, 'modo estricto no debe adivinar la cancha para no liberar otras 3 por error');
 }
 
+function testGetChallengesSheetReadOnlySkipsHeaderWrites() {
+  const origGetChallengesSheet = context.getChallengesSheet_;
+  const origSpreadsheetApp = context.SpreadsheetApp;
+  // Re-evaluate getChallengesSheet_ directly using a fresh SpreadsheetApp mock.
+  const writeCalls = [];
+  const row1 = ['LIBRO DE DESAFÍOS', '', '', '', '', '', '', 'genero', 'fecha', 'cancha', 'status', 'marcador', 'ganadorId', 'creado', 'actualizado', 'slot', 'courtId', 'eventId', 'bookingId', 'tipo', 'fechaResultado', 'resultadoIngresadoPor', 'resultadoIngresadoPorEmail', 'fechaConfirmacion', 'confirmadoPor', 'resultadoReclamado', 'reclamoResultado', 'fechaReclamo', 'reclamadoPor', 'rankingAplicado'];
+  const mockSheet = {
+    getRange(r, c) {
+      return {
+        getValues() { return [row1]; },
+        setValue(val) { writeCalls.push({ r, c, val }); },
+        setValues(vals) { writeCalls.push({ r, c, vals }); }
+      };
+    }
+  };
+  context.SpreadsheetApp = {
+    openById() {
+      return {
+        getSheetByName(name) { return name === ' LIBRO DESAFIOS' ? mockSheet : null; },
+        insertSheet() { throw new Error('No debe insertar hoja'); }
+      };
+    }
+  };
+  // Restore real getChallengesSheet_ from fresh vm run on just that function.
+  const freshCtx = { ...context };
+  vm.createContext(freshCtx);
+  vm.runInContext(fs.readFileSync('apps_script_backend.js', 'utf8'), freshCtx);
+  try {
+    const ro = freshCtx.getChallengesSheet_({ readOnly: true });
+    assert.equal(ro, mockSheet);
+    assert.equal(writeCalls.length, 0, 'en modo readOnly no debe escribir encabezados');
+
+    const rw = freshCtx.getChallengesSheet_();
+    assert.equal(rw, mockSheet);
+    assert.equal(writeCalls.length, 0, 'con título combinado LIBRO DE DESAFÍOS en A1:G1 no debe reescribir B1:G1');
+  } finally {
+    context.getChallengesSheet_ = origGetChallengesSheet;
+    context.SpreadsheetApp = origSpreadsheetApp;
+  }
+}
+
+function testLeagueRecordAndConfirmWorkWhenSheetIsReadOnly() {
+  sentEmails.length = 0;
+  const freshCtx = {
+    console, Date, Math, JSON, String, Number, Boolean, Array, Object, RegExp, Error, encodeURIComponent, setTimeout,
+    MailApp: { sendEmail(message) { sentEmails.push(message); } },
+    PropertiesService: context.PropertiesService,
+    Utilities: context.Utilities,
+    Session: context.Session,
+    ScriptApp: context.ScriptApp,
+    LockService: context.LockService,
+    ContentService: context.ContentService
+  };
+  vm.createContext(freshCtx);
+  vm.runInContext(fs.readFileSync('apps_script_backend.js', 'utf8'), freshCtx);
+
+  const fsStore = new Map();
+  const scheduled = {
+    id: 'chal-league-ro',
+    retadorId: 'm001', retadorNombre: 'Ana Perez', retadorEmail: 'ana@uct.cl',
+    retadoId: 'm002', retadoNombre: 'Bea Soto', retadoEmail: 'bea@uct.cl',
+    genero: 'F', fecha: '2026-12-10', cancha: 'CJP Cancha 1', status: 'aceptado',
+    marcador: '', ganadorId: '', creado: '2026-12-09T10:00:00.000Z', actualizado: '2026-12-09T10:00:00.000Z',
+    slot: '18:00', courtId: 'cjp1', eventId: '', bookingId: '', tipo: 'liga',
+    fechaResultado: '', resultadoIngresadoPor: '', resultadoIngresadoPorEmail: '',
+    fechaConfirmacion: '', confirmadoPor: '', resultadoReclamado: false,
+    reclamoResultado: '', fechaReclamo: '', reclamadoPor: '', rankingAplicado: ''
+  };
+  fsStore.set(scheduled.id, { ...scheduled });
+
+  const headers = ['id','retadorId','retadorNombre','retadorEmail','retadoId','retadoNombre','retadoEmail','genero','fecha','cancha','status','marcador','ganadorId','creado','actualizado','slot','courtId','eventId','bookingId','tipo','fechaResultado','resultadoIngresadoPor','resultadoIngresadoPorEmail','fechaConfirmacion','confirmadoPor','resultadoReclamado','reclamoResultado','fechaReclamo','reclamadoPor','rankingAplicado'];
+  const sheetRows = [headers, freshCtx.challengeToRow_(scheduled)];
+  const readOnlySheet = {
+    getDataRange() { return { getValues() { return sheetRows; } }; },
+    getRange(r) {
+      return {
+        getValues() { return [sheetRows[r - 1]]; },
+        setValue() { throw new Error('No tienes permiso para acceder al documento solicitado.'); },
+        setValues() { throw new Error('No tienes permiso para acceder al documento solicitado.'); }
+      };
+    },
+    appendRow() { throw new Error('No tienes permiso para acceder al documento solicitado.'); }
+  };
+  freshCtx.SpreadsheetApp = {
+    openById() {
+      return { getSheetByName() { return readOnlySheet; } };
+    }
+  };
+  freshCtx.listChallengesFromFirestore_ = () => Array.from(fsStore.values()).map(d => freshCtx.challengeFromFirestore_(d, d.id));
+  freshCtx.getChallengeFromFirestore_ = id => fsStore.has(id) ? freshCtx.challengeFromFirestore_(fsStore.get(id), id) : null;
+  freshCtx.saveChallengeToFirestore_ = (ch, extra) => {
+    const saved = Object.assign({}, freshCtx.publicChallenge_(ch), { retadorEmail: ch.retadorEmail, retadoEmail: ch.retadoEmail }, extra || {});
+    fsStore.set(ch.id, saved);
+    return { ok: true, challenge: saved };
+  };
+  freshCtx.updateChallengeInFirebase_ = (id, fields) => {
+    if (!fsStore.has(id)) return false;
+    fsStore.set(id, Object.assign({}, fsStore.get(id), fields));
+    return true;
+  };
+  freshCtx.isAdminRequest_ = () => false;
+  freshCtx.isLeagueAdminRequest_ = () => false;
+
+  // 1. Jugador anota resultado con la planilla en solo lectura: debe guardar en Firestore.
+  freshCtx.verifyGoogleIdToken_ = () => 'ana@uct.cl';
+  const rec = freshCtx.leagueRecordResult_({
+    idToken: 'tok',
+    playerA: { id: 'm001', nombre: 'Ana Perez', email: 'ana@uct.cl' },
+    playerB: { id: 'm002', nombre: 'Bea Soto', email: 'bea@uct.cl' },
+    sets: [{ a: 6, b: 3 }, { a: 6, b: 4 }],
+    fecha: '2026-12-10',
+    genero: 'F',
+    temporada: '2026',
+    temporadaInicio: '2026-09-01',
+    ligaFecha: 1
+  });
+  assert.equal(rec.ok, true, 'anotar resultado de liga debe funcionar aunque la planilla sea solo lectura');
+  assert.equal(rec.pending, true);
+  assert.equal(fsStore.get(scheduled.id).status, 'resultado_pendiente');
+  assert.equal(fsStore.get(scheduled.id).marcador, '6-3, 6-4');
+  assert.equal(sentEmails.length, 2);
+
+  // 2. Un segundo intento duplicado debe detectar el resultado guardado en Firestore.
+  const dup = freshCtx.leagueRecordResult_({
+    idToken: 'tok',
+    playerA: { id: 'm001', nombre: 'Ana Perez', email: 'ana@uct.cl' },
+    playerB: { id: 'm002', nombre: 'Bea Soto', email: 'bea@uct.cl' },
+    sets: [{ a: 6, b: 0 }, { a: 6, b: 0 }],
+    fecha: '2026-12-10',
+    genero: 'F',
+    temporada: '2026',
+    temporadaInicio: '2026-09-01',
+    ligaFecha: 1
+  });
+  assert.equal(dup.ok, false);
+  assert.match(dup.msg, /ya tiene un resultado/i);
+
+  // 3. El rival confirma el resultado aunque la planilla siga mostrando 'aceptado'.
+  freshCtx.verifyGoogleIdToken_ = () => 'bea@uct.cl';
+  const conf = freshCtx.confirmChallengeResult_({ id: scheduled.id, idToken: 'tok', confirmadoPor: 'bea@uct.cl' });
+  assert.equal(conf.ok, true, 'confirmar resultado debe leer el estado más reciente desde Firestore');
+  assert.equal(conf.challenge.status, 'completado');
+  assert.equal(fsStore.get(scheduled.id).status, 'completado');
+}
+
 assert.equal(context.bookingDocumentId_('CEC1', '2026-08-20', '18:00'), 'cec1_2026-08-20_1800');
 testSharedCalendarInvitation();
 testPendingCalendarCarriesBothGuests();
@@ -467,4 +612,6 @@ testValidateChallengeCreationRejectsSelfChallenge();
 testValidateLeagueRejectsPureAdmin();
 testValidateChallengeCreationBlocksDuplicateFriendlyInvite();
 testDetectCourtFromEventStrictModeFailsClosed();
+testGetChallengesSheetReadOnlySkipsHeaderWrites();
+testLeagueRecordAndConfirmWorkWhenSheetIsReadOnly();
 console.log('backend_logic.test.js: OK');
