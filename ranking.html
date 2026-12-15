@@ -2815,7 +2815,9 @@ async function completeChallengeResult(id, options = {}) {
     if (window.CONFIG?.API_URL) {
       const idToken = await DB.getIdTokenOrReauth();
       if (!idToken) throw new Error(DB.lastAuthError || 'Tu sesión venció.');
-      fetch(window.CONFIG.API_URL, {
+      // El backend es quien deja la confirmación en la planilla y en
+      // Firestore (el navegador de un socio no tiene permiso para escribirla).
+      const confirmed = await fetch(window.CONFIG.API_URL, {
         method: 'POST',
         headers: { 'Content-Type': 'text/plain;charset=utf-8' },
         body: JSON.stringify({
@@ -2826,7 +2828,15 @@ async function completeChallengeResult(id, options = {}) {
           confirmadoPorEmail: patch.confirmadoPorEmail,
           idToken
         })
-      }).catch(err => console.warn('No se pudo confirmar el resultado en Google Sheets:', err));
+      }).then(res => res.json()).catch(err => {
+        console.warn('No se pudo confirmar el resultado en el servidor:', err);
+        return null;
+      });
+      if (!options.automatic && (!confirmed || !confirmed.ok)) {
+        alert('No se pudo confirmar el resultado. ' + ((confirmed && confirmed.msg) || 'Revisa tu conexión a internet e inténtalo otra vez.'));
+        refreshRankingPage().catch(() => {});
+        return;
+      }
     }
 
     if (!completed.rankingAplicado && shouldChallengeMoveRanking(completed)) {
@@ -4960,34 +4970,11 @@ async function submitScore(event) {
     actualizado: now
   });
 
-  const submitButton = document.getElementById('btnSubmitScore');
-  const submitLabel = submitButton ? submitButton.textContent : '';
-  if (submitButton) {
-    submitButton.disabled = true;
-    submitButton.textContent = 'Guardando...';
-  }
-
-  // Firestore es la fuente de verdad: si ahí no queda guardado, el resultado
-  // desaparece en la próxima sincronización. Por eso se espera esta escritura
-  // antes de cerrar el modal y, si falla, se avisa en vez de fingir éxito.
-  let savedInCloud = !DB.isCloudConfigured();
-  let cloudError = null;
-  if (DB.isCloudConfigured()) {
-    try {
-      const updated = await withTimeout(
-        DB.updateChallengeCloud(challengeId, resultFields),
-        20000,
-        'Guardar el resultado'
-      );
-      upsertLocalChallenge(rankingMergeChallengeRecords(resultPendingChallenge, updated));
-      savedInCloud = true;
-    } catch (err) {
-      cloudError = err;
-      console.warn('No se pudo guardar el resultado en Firebase.', err);
-    }
-  }
-
-  // Google Sheets vía Apps Script: respaldo, correo al rival y planilla.
+  // El backend guarda el resultado en la planilla y en Firestore (con su
+  // propia credencial), avisa al rival y valida que el partido siga abierto.
+  // Antes se escribía primero directo en Firestore desde el navegador, pero
+  // sus reglas no dejan a un socio modificar un desafío: el resultado no se
+  // guardaba y el socio veía "No se pudo guardar el resultado".
   const sendToSheet = async () => {
     if (!window.CONFIG?.API_URL) return { ok: false, msg: '' };
     try {
@@ -5012,14 +4999,20 @@ async function submitScore(event) {
       const data = await res.json().catch(() => null);
       if (data && data.ok) return { ok: true, challenge: data.challenge || {} };
       const msg = (data && data.msg) || 'El servidor no respondió.';
-      console.warn('Google Sheets no registró el resultado:', msg);
-      return { ok: false, msg };
+      console.warn('El servidor no registró el resultado:', msg);
+      return { ok: false, msg, rejected: Boolean(data) };
     } catch (sheetErr) {
-      console.warn('No se pudo registrar el resultado en Google Sheets:', sheetErr);
+      console.warn('No se pudo registrar el resultado en el servidor:', sheetErr);
       return { ok: false, msg: sheetErr.message || String(sheetErr) };
     }
   };
 
+  const submitButton = document.getElementById('btnSubmitScore');
+  const submitLabel = submitButton ? submitButton.textContent : '';
+  if (submitButton) {
+    submitButton.disabled = true;
+    submitButton.textContent = 'Guardando...';
+  }
   const restoreButton = () => {
     if (submitButton) {
       submitButton.disabled = false;
@@ -5027,42 +5020,49 @@ async function submitScore(event) {
     }
   };
 
-  if (savedInCloud) {
-    if (!DB.isCloudConfigured()) upsertLocalChallenge(resultPendingChallenge);
+  const sheet = await sendToSheet();
+  if (sheet.ok) {
+    upsertLocalChallenge(rankingMergeChallengeRecords(resultPendingChallenge, sheet.challenge));
+    // Copia local en Firestore por si este navegador sí tiene permiso (admin);
+    // el backend ya la dejó guardada, así que un rechazo aquí no importa.
+    if (DB.isCloudConfigured()) DB.updateChallengeCloud(challengeId, resultFields).catch(() => {});
     restoreButton();
     closeModal('scoreModal');
     renderAll();
-    sendToSheet().finally(() => refreshRankingPage().catch(() => {}));
+    refreshRankingPage().catch(() => {});
     return;
   }
 
-  // Firestore falló: se intenta por la planilla y, si responde, se reintenta
-  // Firestore con ese registro.
-  const sheet = await sendToSheet();
-  if (sheet.ok) {
-    const sheetChallenge = rankingMergeChallengeRecords(resultPendingChallenge, sheet.challenge);
+  // El servidor revisó el partido y dijo que no (p. ej. ya tiene resultado o
+  // ya no está aceptado): se muestra el motivo tal cual.
+  if (sheet.rejected && !/no encontrado/i.test(sheet.msg)) {
+    restoreButton();
+    error.textContent = 'No se pudo guardar el resultado. ' + sheet.msg;
+    return;
+  }
+
+  // Sin conexión con el servidor, o un desafío antiguo que solo existe en
+  // Firestore: se intenta directo ahí.
+  let cloudError = null;
+  if (DB.isCloudConfigured()) {
     try {
-      const saved = await DB.saveChallengeCloud(sheetChallenge);
-      upsertLocalChallenge(rankingMergeChallengeRecords(sheetChallenge, saved));
-      savedInCloud = true;
+      const updated = await withTimeout(DB.updateChallengeCloud(challengeId, resultFields), 20000, 'Guardar el resultado');
+      upsertLocalChallenge(rankingMergeChallengeRecords(resultPendingChallenge, updated));
+      restoreButton();
+      closeModal('scoreModal');
+      renderAll();
+      refreshRankingPage().catch(() => {});
+      return;
     } catch (err) {
       cloudError = err;
-      console.warn('No se pudo reflejar el resultado de Sheets en Firebase:', err);
+      console.warn('No se pudo guardar el resultado en Firebase.', err);
     }
   }
   restoreButton();
-
-  if (!savedInCloud) {
-    const reason = (cloudError && (cloudError.code === 'permission-denied'
-      ? 'Tu sesión de Google no tiene permiso: cierra sesión, vuelve a ingresar e inténtalo otra vez.'
-      : cloudError.message)) || sheet.msg || 'Revisa tu conexión a internet.';
-    error.textContent = 'No se pudo guardar el resultado. ' + reason;
-    return;
-  }
-
-  closeModal('scoreModal');
-  renderAll();
-  refreshRankingPage().catch(() => {});
+  const reason = sheet.msg || (cloudError && (cloudError.code === 'permission-denied'
+    ? 'Tu sesión de Google no tiene permiso: cierra sesión, vuelve a ingresar e inténtalo otra vez.'
+    : cloudError.message)) || 'Revisa tu conexión a internet.';
+  error.textContent = 'No se pudo guardar el resultado. ' + reason;
 }
 
 async function applyChallengeResultToCloudRanking(challenge) {

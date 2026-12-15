@@ -1080,6 +1080,7 @@ function getChallenges() {
       sheet.getRange(i + 1, 15).setValue(updatedAt);
       if (challenge.fechaConfirmacion) sheet.getRange(i + 1, 24).setValue(challenge.fechaConfirmacion);
       if (challenge.confirmadoPor) sheet.getRange(i + 1, 25).setValue(challenge.confirmadoPor);
+      updateChallengeInFirebase(challenge.id, challengeResultFields(challenge));
 
       if (challenge.status === 'completado' && rowStatus === 'resultado_pendiente' && !challenge.rankingAplicado) {
         // El ciclo leer-modificar-escribir de applyChallengeResultToRanking
@@ -1309,11 +1310,13 @@ function respondChallenge(data) {
   if (status === 'eliminado') {
     found.sheet.deleteRow(found.rowNumber);
     challenge.status = 'eliminado';
+    updateChallengeInFirebase(challenge.id, { status: 'eliminado', actualizado: new Date().toISOString() });
   } else {
     found.sheet.getRange(found.rowNumber, 11).setValue(status);
     found.sheet.getRange(found.rowNumber, 15).setValue(new Date().toISOString());
     challenge.status = status;
     challenge.actualizado = new Date().toISOString();
+    updateChallengeInFirebase(challenge.id, { status: status, actualizado: challenge.actualizado });
     // Notificar al retador que le respondieron
     if (status === 'aceptado' || status === 'rechazado') {
       try { notifyChallengeResponse(challenge, status); } catch(e) { console.warn('notifyChallengeResponse error:', e.message); }
@@ -1367,6 +1370,9 @@ function submitChallengeResult(data) {
     ]]);
 
     const updated = challengeFromRow(found.sheet.getRange(found.rowNumber, 1, 1, 30).getValues()[0]);
+    const mirrorFields = challengeResultFields(updated);
+    mirrorFields.resultadoIngresadoPorNombre = text(data.resultadoIngresadoPorNombre);
+    updateChallengeInFirebase(updated.id, mirrorFields);
     let resultNotification = { ok: false, skipped: true };
     try {
       const winnerIsChallenger = text(updated.ganadorId) === text(updated.retadorId);
@@ -2084,8 +2090,15 @@ function debugFirebaseConnection(testEmail) {
   }
 }
 
+/**
+ * Actualiza campos de un desafío en Firestore (ranking_challenges), que es lo
+ * que leen el Ranking, la Liga y la portada. Va con la identidad del propio
+ * Apps Script: sin ella Firestore rechazaba la escritura en silencio y los
+ * cambios (resultados, confirmaciones, cancelaciones) quedaban solo en la
+ * planilla. Devuelve true si Firestore lo aceptó.
+ */
 function updateChallengeInFirebase(challengeId, fields) {
-  if (!CONFIG.FIREBASE_PROJECT_ID || !CONFIG.FIREBASE_API_KEY || !challengeId) return;
+  if (!CONFIG.FIREBASE_PROJECT_ID || !CONFIG.FIREBASE_API_KEY || !challengeId) return false;
   try {
     const firestoreUrl = 'https://firestore.googleapis.com/v1/projects/'
       + encodeURIComponent(CONFIG.FIREBASE_PROJECT_ID)
@@ -2095,23 +2108,96 @@ function updateChallengeInFirebase(challengeId, fields) {
 
     const docFields = {};
     const fieldPaths = [];
-    Object.entries(fields).forEach(([key, val]) => {
+    Object.keys(fields).forEach(function(key) {
+      const val = fields[key];
       if (val === null || val === undefined) return;
-      docFields[key] = { stringValue: String(val) };
+      docFields[key] = typeof val === 'boolean' ? { booleanValue: val } : { stringValue: String(val) };
       fieldPaths.push('updateMask.fieldPaths=' + encodeURIComponent(key));
     });
+    if (!fieldPaths.length) return true;
 
-    const urlWithMask = firestoreUrl + '&' + fieldPaths.join('&');
-    const response = UrlFetchApp.fetch(urlWithMask, {
-      method: 'patch', contentType: 'application/json',
-      payload: JSON.stringify({ fields: docFields }), muteHttpExceptions: true
-    });
+    // Solo actualiza un desafío que ya está en Firestore: uno antiguo que
+    // vive solo en la planilla no debe aparecer como registro a medias.
+    const response = UrlFetchApp.fetch(firestoreUrl + '&currentDocument.exists=true&' + fieldPaths.join('&'),
+      bookingFetchOptions('patch', { fields: docFields }));
+    if (response.getResponseCode() === 404) return false;
     if (response.getResponseCode() >= 300) {
-      console.warn('Error updating Firebase Firestore: ' + response.getContentText());
+      console.warn('Error updating Firebase Firestore (' + challengeId + '): ' + response.getContentText().substring(0, 200));
+      return false;
     }
+    return true;
   } catch (err) {
     console.warn('Error updating Firebase Firestore:', err);
+    return false;
   }
+}
+
+/** Campos de resultado de un desafío leído de la planilla, para Firestore. */
+function challengeResultFields(challenge) {
+  return {
+    status: challenge.status,
+    marcador: challenge.marcador || '',
+    ganadorId: challenge.ganadorId || '',
+    actualizado: challenge.actualizado || new Date().toISOString(),
+    fechaResultado: challenge.fechaResultado || '',
+    resultadoIngresadoPor: challenge.resultadoIngresadoPor || '',
+    resultadoIngresadoPorEmail: challenge.resultadoIngresadoPorEmail || '',
+    fechaConfirmacion: challenge.fechaConfirmacion || '',
+    confirmadoPor: challenge.confirmadoPor || '',
+    resultadoReclamado: challenge.resultadoReclamado === true,
+    reclamoResultado: challenge.reclamoResultado || ''
+  };
+}
+
+// Avance de un desafío: un estado de más abajo nunca pisa a uno de más arriba.
+const CHALLENGE_STATUS_STAGE = {
+  pendiente: 0, aceptado: 0,
+  resultado_pendiente: 1,
+  completado: 2, wo_retador: 2, wo_retado: 2, rechazado: 2, vencido: 2, eliminado: 2
+};
+
+/**
+ * Lleva a Firestore lo que la planilla ya sabe y Firestore no: resultados
+ * anotados, confirmaciones (también las automáticas de 48 h), rechazos,
+ * vencimientos y cancelaciones. Solo avanza estados (nunca vuelve atrás lo
+ * que Firestore ya tiene más adelantado) y solo toca desafíos que existen en
+ * ambos lados. Corre con el trigger de 30 minutos y con el diario; se puede
+ * ejecutar a mano desde el editor para reparar de inmediato.
+ */
+function syncChallengesToFirestore() {
+  const docs = {};
+  let pageToken = '';
+  for (let guard = 0; guard < 20; guard++) {
+    const url = 'https://firestore.googleapis.com/v1/projects/' + encodeURIComponent(CONFIG.FIREBASE_PROJECT_ID)
+      + '/databases/(default)/documents/ranking_challenges?pageSize=300&key=' + encodeURIComponent(CONFIG.FIREBASE_API_KEY)
+      + (pageToken ? '&pageToken=' + encodeURIComponent(pageToken) : '');
+    const response = UrlFetchApp.fetch(url, bookingFetchOptions('get'));
+    if (response.getResponseCode() !== 200) {
+      console.warn('syncChallengesToFirestore: Firestore ' + response.getResponseCode());
+      return { ok: false, msg: 'No se pudo leer Firestore (' + response.getResponseCode() + ').' };
+    }
+    const body = JSON.parse(response.getContentText());
+    (body.documents || []).forEach(function(d) {
+      const doc = firestoreValueToJs({ mapValue: { fields: d.fields || {} } }) || {};
+      docs[text(d.name).split('/').pop()] = doc;
+    });
+    pageToken = body.nextPageToken || '';
+    if (!pageToken) break;
+  }
+
+  const updated = [];
+  loadAllChallenges(getChallengesSheet()).forEach(function(c) {
+    const doc = c.id && docs[c.id];
+    if (!doc) return;
+    const sheetStage = CHALLENGE_STATUS_STAGE[c.status];
+    const docStage = CHALLENGE_STATUS_STAGE[text(doc.status)];
+    if (sheetStage === undefined || sheetStage <= (docStage === undefined ? -1 : docStage)) return;
+    if (updateChallengeInFirebase(c.id, challengeResultFields(c))) {
+      updated.push(c.id + ': ' + text(doc.status) + ' → ' + c.status);
+    }
+  });
+  if (updated.length) console.log('syncChallengesToFirestore: ' + updated.join(' | '));
+  return { ok: true, updated: updated };
 }
 
 // Campo de la ficha con la inscripción de la temporada vigente (liga.js).
@@ -4335,6 +4421,7 @@ function runDailyTrigger() {
   try { sendDailyCourtDigest(); } catch(e) { console.error('sendDailyCourtDigest:', e.message); }
   try { sendBirthdayGreetings(); } catch(e) { console.error('sendBirthdayGreetings:', e.message); }
   try { sendLeagueNotifications(); } catch(e) { console.error('sendLeagueNotifications:', e.message); }
+  try { syncChallengesToFirestore(); } catch(e) { console.error('syncChallengesToFirestore:', e.message); }
 }
 
 /**
@@ -6738,6 +6825,7 @@ const LEAGUE_RESULT_REMINDER_HOURS = 3;
  * Corre con su propio trigger cada 30 minutos (installLeagueResultReminderTrigger).
  */
 function sendLeagueResultReminders() {
+  try { syncChallengesToFirestore(); } catch (e) { console.error('syncChallengesToFirestore:', e.message); }
   const nowMs = Date.now();
   const sheet = getChallengesSheet();
   const values = sheet.getDataRange().getValues();
