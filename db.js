@@ -169,7 +169,7 @@ function cleanFirestoreData(data) {
 }
 
 const CHALLENGE_RESPONSE_MS = 48 * 60 * 60 * 1000;
-const CHALLENGE_RESULT_CONFIRM_MS = 48 * 60 * 60 * 1000;
+const CHALLENGE_RESULT_CONFIRM_MS = 24 * 60 * 60 * 1000;
 const CHALLENGE_ACTIVE_STATUSES = ['pendiente', 'aceptado', 'resultado_pendiente'];
 const CHALLENGE_HISTORY_STATUSES = ['completado', 'wo_retador', 'wo_retado', 'vencido', 'rechazado'];
 const CHALLENGE_OFFICIAL_STATUSES = [

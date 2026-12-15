@@ -440,13 +440,13 @@ function notifyResult(data) {
       '<p style="color:#c8e6c9;margin:6px 0 0;">🏆 ¡Victoria registrada!</p></div>',
       '<div style="padding:24px;">',
       '<p style="font-size:16px;margin:0 0 16px;">¡Felicitaciones <strong>' + ganadorNombre + '</strong>! 🎉</p>',
-      '<p style="margin:0 0 16px;">Ganaste tu ' + matchLabel + ' contra <strong>' + perdedorNombre + '</strong>. Pendiente de confirmación por tu rival (48 horas).</p>',
+      '<p style="margin:0 0 16px;">Ganaste tu ' + matchLabel + ' contra <strong>' + perdedorNombre + '</strong>. Pendiente de confirmación por tu rival (24 horas).</p>',
       '<table style="width:100%;border-collapse:collapse;margin-bottom:20px;">',
       fechaRow, canchaRow,
       '<tr style="background:#f5f5f5;"><td style="padding:6px 12px;color:#555;">Marcador</td><td style="padding:6px 12px;font-weight:600;">' + marcador + '</td></tr>',
       '<tr><td style="padding:6px 12px;color:#555;">Resultado</td><td style="padding:6px 12px;font-weight:600;color:#1a6b3a;">✅ Victoria</td></tr>',
       '</table>',
-      '<p style="margin:0 0 16px;color:#555;">Si tu rival no confirma en 48 horas, el resultado se acepta automáticamente.</p>',
+      '<p style="margin:0 0 16px;color:#555;">Si tu rival no confirma en 24 horas, el resultado se acepta automáticamente.</p>',
       '<div style="text-align:center;margin:20px 0;"><a href="' + RANKING_URL + '" style="background:#1a6b3a;color:#fff;padding:12px 28px;border-radius:6px;text-decoration:none;font-weight:bold;font-size:15px;">Ver Ranking</a></div>',
       '<p style="color:#888;font-size:12px;margin:16px 0 0;">UCTenis — Plataforma de ranking universitario</p>',
       '</div></div>'
@@ -1003,7 +1003,9 @@ function createChallengeCalendarInvite(data) {
 // =======================================================
 
 const CHALLENGE_RESPONSE_MS = 48 * 60 * 60 * 1000;
-const CHALLENGE_RESULT_CONFIRM_MS = 48 * 60 * 60 * 1000;
+// Plazo para que el rival confirme o reclame un resultado; después se
+// confirma solo (quien lo anotó queda registrado en resultadoIngresadoPor*).
+const CHALLENGE_RESULT_CONFIRM_MS = 24 * 60 * 60 * 1000;
 const CHALLENGE_ACTIVE_STATUSES = ['pendiente', 'aceptado', 'resultado_pendiente'];
 const CHALLENGE_HISTORY_STATUSES = ['completado', 'wo_retador', 'wo_retado', 'vencido', 'rechazado'];
 const CHALLENGE_OFFICIAL_STATUSES = CHALLENGE_ACTIVE_STATUSES.concat(CHALLENGE_HISTORY_STATUSES);
@@ -1086,7 +1088,7 @@ function getChallenges() {
         // El ciclo leer-modificar-escribir de applyChallengeResultToRanking
         // reescribe toda la hoja de ranking. confirmChallengeResult y
         // setChallengeWalkover ya lo hacen bajo LockService; este disparador
-        // automático (auto-confirmación a las 48h) también debe serializarse
+        // automático (auto-confirmación a las 24h) también debe serializarse
         // con ellos o dos resoluciones casi simultáneas pueden pisarse y
         // perder un movimiento de ranking en silencio.
         const rankingLock = LockService.getScriptLock();
@@ -1437,7 +1439,7 @@ function confirmChallengeResult(data) {
     }
     // Quien reportó el marcador no puede confirmárselo a sí mismo — eso
     // debe hacerlo el rival. Se exceptúa la auto-confirmación automática de
-    // 48h (que igualmente ya aplica getChallenges() al leer), pero sólo si
+    // 24h (que igualmente ya aplica getChallenges() al leer), pero sólo si
     // el plazo realmente se cumplió — nunca confiando ciegamente en un
     // data.automatic que envía el propio cliente.
     const submitterEmail = text(challenge.resultadoIngresadoPorEmail).toLowerCase();
@@ -1452,7 +1454,7 @@ function confirmChallengeResult(data) {
     const patch = {
       status: 'completado',
       fechaConfirmacion: text(data.fechaConfirmacion) || now,
-      confirmadoPor: text(data.confirmadoPor || data.actorId || data.actorEmail) || (data.automatic ? 'automatico_48h' : ''),
+      confirmadoPor: text(data.confirmadoPor || data.actorId || data.actorEmail) || (data.automatic ? 'automatico_24h' : ''),
       actualizado: now
     };
 
@@ -1898,7 +1900,7 @@ function normalizeChallengeCompletion(challenge) {
     if (resultAt && now - resultAt >= CHALLENGE_RESULT_CONFIRM_MS) {
       challenge.status = 'completado';
       challenge.fechaConfirmacion = challenge.fechaConfirmacion || new Date().toISOString();
-      challenge.confirmadoPor = challenge.confirmadoPor || 'automatico_48h';
+      challenge.confirmadoPor = challenge.confirmadoPor || 'automatico_24h';
       challenge.actualizado = challenge.fechaConfirmacion;
     }
   }
@@ -2158,7 +2160,7 @@ const CHALLENGE_STATUS_STAGE = {
 
 /**
  * Lleva a Firestore lo que la planilla ya sabe y Firestore no: resultados
- * anotados, confirmaciones (también las automáticas de 48 h), rechazos,
+ * anotados, confirmaciones (también las automáticas de 24 h), rechazos,
  * vencimientos y cancelaciones. Solo avanza estados (nunca vuelve atrás lo
  * que Firestore ya tiene más adelantado) y solo toca desafíos que existen en
  * ambos lados. Corre con el trigger de 30 minutos y con el diario; se puede
@@ -2989,7 +2991,22 @@ function retryPendingBookingSync(idToken) {
   const nowMs = Date.now();
   let confirmed = 0, cleaned = 0, failed = 0, deferred = 0;
 
-  result.bookings.slice(0, 500).forEach(function(staleBooking) {
+  // Solo se releen las reservas que de verdad tienen algo pendiente. Antes
+  // se releía una por una toda la colección (hasta 500 por pasada, cada
+  // pocos minutos) y eso agotaba la cuota diaria de UrlFetch de Google,
+  // dejando sin servicio el inicio de sesión y las reservas.
+  const needsWork = result.bookings.filter(function(booking) {
+    if (booking.status === 'cancelled') return booking.calendarCleanupPending === true;
+    if (['pending_calendar', 'calendar_retry'].indexOf(booking.status) < 0) return false;
+    try {
+      const start = makeLocalDate(booking.date, booking.slot).getTime();
+      return isNaN(start) || start + 90 * 60000 >= nowMs;
+    } catch (e) {
+      return true; // fecha ilegible: que el ciclo normal la registre como fallo
+    }
+  });
+
+  needsWork.slice(0, 100).forEach(function(staleBooking) {
     // Lock corto por reserva (no por todo el batch, para no bloquear al
     // resto de la app durante todo el run) y relectura fresca justo antes
     // de escribir: la reserva que trajo la consulta en bloque puede estar
@@ -6654,7 +6671,7 @@ function validateLeagueSets(sets, inconcluso) {
  * línea (hay socios a los que la tecnología les cuesta). Si ya había una
  * invitación o un partido agendado entre ambos, se completa ese mismo.
  *  · Lo anota un jugador del partido → queda por confirmar: el rival lo
- *    confirma o reclama desde el Ranking, y a las 48 h se confirma solo.
+ *    confirma o reclama desde el Ranking, y a las 24 h se confirma solo.
  *  · Lo anota la comisión → queda confirmado de inmediato.
  * data: { idToken, playerA: {id, nombre, email}, playerB, sets: [{a, b}],
  *         inconcluso, fecha (día jugado), genero, temporada, temporadaInicio, ligaFecha }
@@ -6764,8 +6781,8 @@ function leagueRecordResult(data) {
       const next = byCommission
         ? 'Lo anotó la comisión organizadora y ya suma en la tabla de la liga.'
         : reportedByMe
-          ? escapeHtmlBday(p.rival.nombre.split(' ')[0]) + ' tiene 48 horas para confirmarlo; si no responde, se confirma solo.'
-          : 'Si está bien, no tienes que hacer nada: se confirma solo en 48 horas (o confírmalo ya en Ranking › Mis desafíos). Si <strong>no</strong> es correcto, reclámalo ahí mismo dentro de ese plazo.';
+          ? escapeHtmlBday(p.rival.nombre.split(' ')[0]) + ' tiene 24 horas para confirmarlo; si no responde, se confirma solo.'
+          : 'Si está bien, no tienes que hacer nada: se confirma solo en 24 horas (o confírmalo ya en Ranking › Mis desafíos). Si <strong>no</strong> es correcto, reclámalo ahí mismo dentro de ese plazo.';
       const toLeague = byCommission || reportedByMe;
       sendLeagueMail(p.me.email, '🎾 Liga: resultado ' + A.nombre + ' vs ' + B.nombre,
         leagueEmailHtml(byCommission ? 'Resultado registrado' : 'Resultado anotado', 'Hola <strong>' + escapeHtmlBday(p.me.nombre.split(' ')[0]) + '</strong>,', [
@@ -6864,7 +6881,7 @@ function sendLeagueConfirmReminder(c, byCommission) {
     : { email: c.retadorEmail, nombre: c.retadorNombre, rival: c.retadoNombre };
   if (!target.email) return { ok: false, msg: 'El jugador que debe confirmar no tiene correo registrado.' };
   const ageH = Math.max(0, Math.floor((Date.now() - new Date(c.fechaResultado || c.actualizado).getTime()) / 3600000));
-  const leftH = Math.max(0, 48 - ageH);
+  const leftH = Math.max(0, CHALLENGE_RESULT_CONFIRM_MS / 3600000 - ageH);
   const winnerName = text(c.ganadorId) && (text(c.ganadorId) === text(c.retadorId) || text(c.ganadorId).toLowerCase() === text(c.retadorEmail).toLowerCase()) ? c.retadorNombre : c.retadoNombre;
   const ok = sendLeagueMail(target.email, '🎾 Liga: confirma el resultado vs ' + target.rival,
     leagueEmailHtml('Confirma tu resultado', 'Hola <strong>' + escapeHtmlBday(text(target.nombre).split(' ')[0]) + '</strong>,', [
@@ -6888,7 +6905,7 @@ function leagueRemindResult(data) {
   return sendLeagueConfirmReminder(c, true);
 }
 
-/** Resultados de liga sin confirmar a las 24 h: un recordatorio automático
+/** Resultados de liga sin confirmar a las 12 h: un recordatorio automático
  * al rival (corre dentro de sendLeagueResultReminders). */
 function sendLeagueConfirmReminders(values) {
   const nowMs = Date.now();
@@ -6897,7 +6914,7 @@ function sendLeagueConfirmReminders(values) {
     const c = challengeFromRow(values[i]);
     if (!c.id || text(c.tipo) !== 'liga' || c.status !== 'resultado_pendiente' || isChallengeResultDisputed(c)) continue;
     const ageMs = nowMs - new Date(c.fechaResultado || c.actualizado).getTime();
-    if (!(ageMs >= 24 * 3600000 && ageMs < CHALLENGE_RESULT_CONFIRM_MS)) continue;
+    if (!(ageMs >= CHALLENGE_RESULT_CONFIRM_MS / 2 && ageMs < CHALLENGE_RESULT_CONFIRM_MS)) continue;
     if (!leagueOnce('liga_confirmar_' + c.id)) continue;
     if (sendLeagueConfirmReminder(c, false).ok) sent++;
   }

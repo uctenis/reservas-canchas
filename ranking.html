@@ -1618,7 +1618,7 @@ function rankingHasRecordedResult(challenge) {
 function challengeRules() {
   return window.UCTENNIS_CHALLENGE_RULES || {
     RESPONSE_MS: 48 * 60 * 60 * 1000,
-    RESULT_CONFIRM_MS: 48 * 60 * 60 * 1000,
+    RESULT_CONFIRM_MS: 24 * 60 * 60 * 1000,
     ACTIVE_STATUSES: ['pendiente', 'aceptado', 'resultado_pendiente'],
     HISTORY_STATUSES: ['completado', 'wo_retador', 'wo_retado', 'vencido', 'rechazado'],
     OFFICIAL_STATUSES: ['pendiente', 'aceptado', 'rechazado', 'resultado_pendiente', 'completado', 'wo_retador', 'wo_retado', 'vencido']
@@ -2561,6 +2561,34 @@ function isSessionResultSubmitter(session, challenge) {
   );
 }
 
+// Quién anotó el resultado (y cómo quedó confirmado), para dejarlo a la
+// vista en cada tarjeta: el rival sabe a quién reclamarle y la comisión
+// puede revisar cualquier resultado.
+function challengeResultAuditLine(challenge, retadorName, retadoName) {
+  if (!challenge || !challenge.marcador || !['resultado_pendiente', 'completado'].includes(challenge.status)) return '';
+  const email = normalizeEmail(challenge.resultadoIngresadoPorEmail || '');
+  const id = String(challenge.resultadoIngresadoPor || '');
+  let who = challenge.resultadoIngresadoPorNombre || '';
+  if (!who && email && email === normalizeEmail(challenge.retadorEmail || '')) who = retadorName;
+  if (!who && email && email === normalizeEmail(challenge.retadoEmail || '')) who = retadoName;
+  if (!who && id && id === String(challenge.retadorId || '')) who = retadorName;
+  if (!who && id && id === String(challenge.retadoId || '')) who = retadoName;
+  if (!who && email && ADMIN_IDENTITIES.emails.includes(email)) who = 'la administración';
+  if (!who && email) who = email;
+  if (!who) return '';
+  let tail = '';
+  if (challenge.status === 'resultado_pendiente') {
+    const at = new Date(challenge.fechaResultado || challenge.actualizado || '').getTime();
+    const left = at ? Math.ceil((at + challengeRules().RESULT_CONFIRM_MS - Date.now()) / 3600000) : 0;
+    tail = left > 0 ? ` · se confirma solo en ${left} h` : '';
+  } else if (/^automatico/.test(String(challenge.confirmadoPor || ''))) {
+    tail = ' · confirmado automáticamente';
+  } else if (challenge.confirmadoPor) {
+    tail = ' · confirmado';
+  }
+  return `<div class="chal-audit" style="font-size:0.76rem; color:var(--text-secondary, #9ca3af); margin-top:6px;">✍️ Resultado anotado por <strong>${escapeHTML(who)}</strong>${escapeHTML(tail)}</div>`;
+}
+
 function challengeCard(challenge, users, session, compact) {
   const retador = users.find(user => user.id === challenge.retadorId);
   const retado = users.find(user => user.id === challenge.retadoId);
@@ -2722,6 +2750,7 @@ function challengeCard(challenge, users, session, compact) {
         ${expiredBadge}
         ${challenge.marcador ? `<span>${escapeHTML(challenge.marcador)} · ${ganadorName ? `Ganó ${escapeHTML(ganadorName)}` : '🤝 Empate'}</span>` : ''}
       </div>
+      ${challengeResultAuditLine(challenge, retadorName, retadoName)}
       ${compactStats}
       ${commentHtml}
       ${actions ? `<div class="chal-actions">${actions}</div>` : ''}
@@ -2796,7 +2825,7 @@ async function completeChallengeResult(id, options = {}) {
   const patch = {
     status: 'completado',
     fechaConfirmacion: challenge.fechaConfirmacion || now,
-    confirmadoPor: options.automatic ? 'automatico_48h' : (session.id || session.email || 'usuario'),
+    confirmadoPor: options.automatic ? 'automatico_24h' : (session.id || session.email || 'usuario'),
     confirmadoPorEmail: options.automatic ? '' : (session.email || ''),
     confirmadoAutomaticamente: Boolean(options.automatic),
     actualizado: now

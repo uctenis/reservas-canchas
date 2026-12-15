@@ -2183,7 +2183,7 @@ function homeLeagueMineHtml(views, today, session) {
     body = `${p.date === today && !played ? '¡Hoy juegas! ' : ''}Tu partido contra ${rivalName} es ${when ? `<strong>${escapeHTML(when)}</strong>` : 'pronto'}${where}. ${played ? '¿Cómo les fue? Anótalo apenas terminen.' : 'Lleva pelotas y ¡éxito!'}`;
     actions = played ? `<a class="hlr-btn" href="${resultUrl}">🎾 Anotar resultado</a>` : `<a class="hlr-btn ghost" href="liga.html">Ver mi liga</a>`;
   } else if (p.state === 'por_confirmar') {
-    body = `Ya está anotado tu partido contra ${rivalName}. Falta la confirmación (se confirma solo en 48 h).`;
+    body = `Ya está anotado tu partido contra ${rivalName}. Falta la confirmación (se confirma solo en 24 h).`;
     actions = `<a class="hlr-btn ghost" href="ranking.html#desafios">Revisar resultado</a>`;
   } else if (p.state === 'jugado' || p.state === 'wo') {
     const won = p.winner && p.winner.key === entrant.key;

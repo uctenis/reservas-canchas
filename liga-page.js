@@ -280,7 +280,7 @@
         detail = `Juegan el ${fmtLong(p.date)}${p.slot ? ` a las ${esc(p.slot)}` : ''}${p.cancha ? ` · ${esc(p.cancha)}` : ''}. Al terminar, registra el resultado.`;
         action = resultButton('🎾 Anotar resultado') || `<a class="lg-btn" href="ranking.html">Registrar resultado</a>`;
       } else if (p.state === 'por_confirmar') {
-        detail = 'Hay un resultado registrado esperando confirmación (se confirma solo a las 48 horas).';
+        detail = 'Hay un resultado registrado esperando confirmación (se confirma solo a las 24 horas).';
         action = `<a class="lg-btn ghost" href="ranking.html">Revisar resultado</a>`;
       }
       nextHtml = `
@@ -744,7 +744,7 @@
         <p class="lg-result-summary" id="lgResultSummary" aria-live="polite">Anota el marcador para ver el ganador.</p>
         <p class="lg-muted">${ctx.byCommission
           ? 'Lo anotas como comisión: queda confirmado de inmediato y ambos jugadores reciben un correo.'
-          : `${esc(ctx.rival.nombre.split(' ')[0])} recibe un correo y tiene 48 horas para confirmarlo o reclamarlo; si no responde, se confirma solo.`}</p>
+          : `${esc(ctx.rival.nombre.split(' ')[0])} recibe un correo y tiene 24 horas para confirmarlo o reclamarlo; si no responde, se confirma solo.`}</p>
         <div class="lg-dialog-foot">
           <button type="button" class="lg-btn ghost" data-confirm="no">Cancelar</button>
           <button type="button" class="lg-btn" data-confirm="yes" id="lgResultSave" disabled>Guardar resultado</button>
@@ -858,7 +858,7 @@
       const dlg = dialog();
       if (dlg.open) dlg.close();
       toast(data.pending
-        ? `¡Resultado anotado! ${ctx.rival.nombre.split(' ')[0]} tiene 48 horas para confirmarlo.`
+        ? `¡Resultado anotado! ${ctx.rival.nombre.split(' ')[0]} tiene 24 horas para confirmarlo.`
         : 'Resultado registrado y confirmado. Ya suma en la tabla.');
     } catch (err) {
       toast(err.message, 'bad');
@@ -1444,7 +1444,7 @@
           </div>`}
         </li>`;
       }).join('')}</ul>
-      <p class="lg-legend">Se confirman solos a las 48 h. A las 24 h sin respuesta el rival recibe un recordatorio automático; «Pedir confirmación» le manda otro correo al tiro.</p>` : '<p class="lg-muted">No hay resultados esperando confirmación.</p>'}
+      <p class="lg-legend">Se confirman solos a las 24 h. A las 12 h sin respuesta el rival recibe un recordatorio automático; «Pedir confirmación» le manda otro correo al tiro.</p>` : '<p class="lg-muted">No hay resultados esperando confirmación.</p>'}
       <h4 class="lg-sub">Postergar fechas (lluvia u otra causa)</h4>
       ${postponeForm(v)}
       <h4 class="lg-sub">Plazos vencidos y excepciones (bases §9)</h4>
