@@ -2483,7 +2483,7 @@ async function loadLiveData(opts) {
         DB.saveChallenges(data.challenges);
       }
     } catch (e) {
-      console.warn("Google Sheets offline para desafíos:", e);
+      console.warn("No se pudieron cargar los desafíos desde el servidor:", e);
     }
     challenges = DB.getChallenges();
   } else {

@@ -42,7 +42,6 @@ const context = {
 };
 vm.createContext(context);
 vm.runInContext(fs.readFileSync('apps_script_backend.js', 'utf8'), context);
-const originalChallengeFromRow = context.challengeFromRow_;
 
 function testSharedCalendarInvitation() {
   sentEmails.length = 0;
@@ -159,11 +158,9 @@ function testRejectedChallengeReleasesCourtAndNotifiesChallenger() {
     retadorEmail: 'ana@uct.cl', retadorNombre: 'Ana',
     retadoEmail: 'bea@uct.cl', retadoNombre: 'Beatriz'
   };
-  const range = { getValues() { return [[]]; }, setValue() {} };
-  const sheet = { getRange() { return range; }, deleteRow() {} };
   context.verifyGoogleIdToken_ = () => 'bea@uct.cl';
-  context.findChallengeRow_ = () => ({ sheet, rowNumber: 2 });
-  context.challengeFromRow_ = () => ({ ...challenge });
+  context.getChallengeFromFirestore_ = () => ({ ...challenge });
+  context.updateChallengeInFirebase_ = () => true;
   context.releaseChallengeBooking_ = () => { released = true; return true; };
   context.notifyChallengeResponse_ = (_challenge, status) => { responseNotification = status; };
 
@@ -270,14 +267,11 @@ function testConfirmResultBlocksSelfConfirmationButAllowsRival() {
     actualizado: new Date().toISOString(),
     rankingAplicado: ''
   };
-  const range = { getValues() { return [[]]; }, setValue() {} };
-  const sheet = { getRange() { return range; } };
-  context.findChallengeRow_ = () => ({ sheet, rowNumber: 2 });
-  context.challengeFromRow_ = () => ({ ...baseChallenge });
+  context.getChallengeFromFirestore_ = () => ({ ...baseChallenge });
+  context.updateChallengeInFirebase_ = () => true;
   context.isAdminRequest_ = () => false;
   let rankingApplied = false;
-  context.applyChallengeResultToRanking_ = () => { rankingApplied = true; return { ok: true, moved: true }; };
-  context.updateChallengeInFirebase_ = () => {};
+  context.finalizeChallengeResult_ = () => { rankingApplied = true; return { ok: true, moved: true }; };
 
   context.verifyGoogleIdToken_ = () => 'ana@uct.cl'; // quien reportó el marcador
   const selfResult = context.confirmChallengeResult_({ id: 'chal-self', idToken: 'tok' });
@@ -300,14 +294,11 @@ function testWalkoverBlockedBeforeMatchTimeUnlessAdmin() {
     retadoEmail: 'bea@uct.cl', retadoNombre: 'Beatriz', retadoId: 'p2',
     fecha: fecha, slot: '18:00'
   };
-  const range = { getValues() { return [[]]; }, setValue() {} };
-  const sheet = { getRange() { return range; } };
-  context.findChallengeRow_ = () => ({ sheet, rowNumber: 2 });
-  context.challengeFromRow_ = () => ({ ...challenge });
+  context.getChallengeFromFirestore_ = () => ({ ...challenge });
+  context.updateChallengeInFirebase_ = () => true;
   context.verifyGoogleIdToken_ = () => 'ana@uct.cl';
-  context.updateChallengeInFirebase_ = () => {};
   let rankingApplied = false;
-  context.applyChallengeResultToRanking_ = () => { rankingApplied = true; return { ok: true }; };
+  context.finalizeChallengeResult_ = () => { rankingApplied = true; return { ok: true }; };
 
   context.isAdminRequest_ = () => false;
   const denied = context.setChallengeWalkover_({ id: 'chal-wo', status: 'wo_retado', idToken: 'tok' });
@@ -329,10 +320,8 @@ function testSubmitResultBlocksResubmissionWhileDisputed() {
     fecha: '2026-01-01', slot: '18:00',
     resultadoReclamado: true, reclamoResultado: 'Marcador incorrecto.'
   };
-  const range = { getValues() { return [[]]; }, setValue() {} };
-  const sheet = { getRange() { return range; } };
-  context.findChallengeRow_ = () => ({ sheet, rowNumber: 2 });
-  context.challengeFromRow_ = () => ({ ...challenge });
+  context.getChallengeFromFirestore_ = () => ({ ...challenge });
+  context.updateChallengeInFirebase_ = () => true;
   context.verifyGoogleIdToken_ = () => 'ana@uct.cl';
   context.isAdminRequest_ = () => false;
 
@@ -350,14 +339,11 @@ function testAdminResolveChallengeDisputeAppliesRanking() {
     resultadoReclamado: true, reclamoResultado: 'Marcador incorrecto.',
     rankingAplicado: ''
   };
-  const range = { getValues() { return [[]]; }, setValue() {} };
-  const sheet = { getRange() { return range; } };
-  context.findChallengeRow_ = () => ({ sheet, rowNumber: 2 });
-  context.challengeFromRow_ = () => ({ ...challenge });
+  context.getChallengeFromFirestore_ = () => ({ ...challenge });
+  context.updateChallengeInFirebase_ = () => true;
   context.verifyGoogleIdToken_ = () => 'uctenisclub@gmail.com';
-  context.updateChallengeInFirebase_ = () => {};
   let rankingApplied = false;
-  context.applyChallengeResultToRanking_ = () => { rankingApplied = true; return { ok: true }; };
+  context.finalizeChallengeResult_ = () => { rankingApplied = true; return { ok: true }; };
 
   context.isAdminRequest_ = () => false;
   const denied = context.adminResolveChallengeDispute_({ id: 'chal-resolve', ganadorId: 'p2', idToken: 'tok' });
@@ -377,11 +363,9 @@ function testExpiredChallengeReleasesCourtBooking() {
     retadoEmail: 'bea@uct.cl', retadoNombre: 'Beatriz',
     actualizado: new Date().toISOString()
   };
-  const range = { getValues() { return [[]]; }, setValue() {} };
-  const sheet = { getRange() { return range; }, deleteRow() {} };
   context.verifyGoogleIdToken_ = () => 'bea@uct.cl';
-  context.findChallengeRow_ = () => ({ sheet, rowNumber: 2 });
-  context.challengeFromRow_ = () => ({ ...challenge });
+  context.getChallengeFromFirestore_ = () => ({ ...challenge });
+  context.updateChallengeInFirebase_ = () => true;
   let released = false;
   context.releaseChallengeBooking_ = () => { released = true; return true; };
 
@@ -427,10 +411,7 @@ function testValidateChallengeCreationBlocksDuplicateFriendlyInvite() {
     genero: 'F', fecha: '2026-08-25', cancha: 'CEC 1', marcador: '', ganadorId: '',
     creado: new Date().toISOString(), actualizado: new Date().toISOString()
   };
-  const headers = ['id','retadorId','retadorNombre','retadorEmail','retadoId','retadoNombre','retadoEmail','genero','fecha','cancha','status','marcador','ganadorId','creado','actualizado','slot','courtId','eventId','bookingId','tipo','fechaResultado','resultadoIngresadoPor','resultadoIngresadoPorEmail','fechaConfirmacion','confirmadoPor','resultadoReclamado','reclamoResultado','fechaReclamo','reclamadoPor','rankingAplicado'];
-  const row = context.challengeToRow_(existing);
-  context.challengeFromRow_ = originalChallengeFromRow; // tests previas dejan un mock activo
-  context.getChallengesSheet_ = () => ({ getDataRange() { return { getValues() { return [headers, row]; } }; } });
+  context.listChallengesFromFirestore_ = () => [existing];
 
   const result = context.validateChallengeCreation_({
     id: 'chal-new', tipo: 'amistoso', status: 'pendiente',
@@ -447,48 +428,35 @@ function testDetectCourtFromEventStrictModeFailsClosed() {
   assert.equal(context.detectCourtFromEvent_(ambiguousEvent, true), null, 'modo estricto no debe adivinar la cancha para no liberar otras 3 por error');
 }
 
-function testGetChallengesSheetReadOnlySkipsHeaderWrites() {
-  const origGetChallengesSheet = context.getChallengesSheet_;
-  const origSpreadsheetApp = context.SpreadsheetApp;
-  // Re-evaluate getChallengesSheet_ directly using a fresh SpreadsheetApp mock.
-  const writeCalls = [];
-  const row1 = ['LIBRO DE DESAFÍOS', '', '', '', '', '', '', 'genero', 'fecha', 'cancha', 'status', 'marcador', 'ganadorId', 'creado', 'actualizado', 'slot', 'courtId', 'eventId', 'bookingId', 'tipo', 'fechaResultado', 'resultadoIngresadoPor', 'resultadoIngresadoPorEmail', 'fechaConfirmacion', 'confirmadoPor', 'resultadoReclamado', 'reclamoResultado', 'fechaReclamo', 'reclamadoPor', 'rankingAplicado'];
-  const mockSheet = {
-    getRange(r, c) {
-      return {
-        getValues() { return [row1]; },
-        setValue(val) { writeCalls.push({ r, c, val }); },
-        setValues(vals) { writeCalls.push({ r, c, vals }); }
-      };
-    }
+function testRankingCommitUpdatesPositionsAndResultTogether() {
+  const challenge = {
+    id: 'chal-rank', genero: 'F', tipo: 'ranking', status: 'completado',
+    retadorId: 'p2', retadoId: 'p1', ganadorId: 'p2'
   };
-  context.SpreadsheetApp = {
-    openById() {
-      return {
-        getSheetByName(name) { return name === ' LIBRO DESAFIOS' ? mockSheet : null; },
-        insertSheet() { throw new Error('No debe insertar hoja'); }
-      };
-    }
-  };
-  // Restore real getChallengesSheet_ from fresh vm run on just that function.
-  const freshCtx = { ...context };
-  vm.createContext(freshCtx);
-  vm.runInContext(fs.readFileSync('apps_script_backend.js', 'utf8'), freshCtx);
-  try {
-    const ro = freshCtx.getChallengesSheet_({ readOnly: true });
-    assert.equal(ro, mockSheet);
-    assert.equal(writeCalls.length, 0, 'en modo readOnly no debe escribir encabezados');
-
-    const rw = freshCtx.getChallengesSheet_();
-    assert.equal(rw, mockSheet);
-    assert.equal(writeCalls.length, 0, 'con título combinado LIBRO DE DESAFÍOS en A1:G1 no debe reescribir B1:G1');
-  } finally {
-    context.getChallengesSheet_ = origGetChallengesSheet;
-    context.SpreadsheetApp = origSpreadsheetApp;
-  }
+  const fresh = { ...context };
+  vm.createContext(fresh);
+  vm.runInContext(fs.readFileSync('apps_script_backend.js', 'utf8'), fresh);
+  fresh.listAllFirebasePlayerDocs_ = () => [
+    { id: 'p1', nombre: 'Ana', genero: 'F', posicion: 1 },
+    { id: 'p2', nombre: 'Bea', genero: 'F', posicion: 2 }
+  ];
+  let commit;
+  fresh.UrlFetchApp = { fetch(url, options) {
+    assert.match(url, /documents:commit$/);
+    commit = JSON.parse(options.payload);
+    return { getResponseCode() { return 200; } };
+  } };
+  const result = fresh.finalizeChallengeResult_(challenge, { status: 'completado' });
+  assert.equal(result.ok, true);
+  assert.equal(result.moved, true);
+  assert.equal(commit.writes.length, 3);
+  assert.match(commit.writes[0].update.name, /ranking_players\/p2$/);
+  assert.equal(Number(commit.writes[0].update.fields.posicion.integerValue), 1);
+  assert.match(commit.writes[2].update.name, /ranking_challenges\/chal-rank$/);
+  assert.ok(commit.writes[2].update.fields.rankingAplicado.stringValue);
 }
 
-function testLeagueRecordAndConfirmWorkWhenSheetIsReadOnly() {
+function testLeagueRecordAndConfirmUseOnlyFirestore() {
   sentEmails.length = 0;
   const freshCtx = {
     console, Date, Math, JSON, String, Number, Boolean, Array, Object, RegExp, Error, encodeURIComponent, setTimeout,
@@ -517,24 +485,9 @@ function testLeagueRecordAndConfirmWorkWhenSheetIsReadOnly() {
   };
   fsStore.set(scheduled.id, { ...scheduled });
 
-  const headers = ['id','retadorId','retadorNombre','retadorEmail','retadoId','retadoNombre','retadoEmail','genero','fecha','cancha','status','marcador','ganadorId','creado','actualizado','slot','courtId','eventId','bookingId','tipo','fechaResultado','resultadoIngresadoPor','resultadoIngresadoPorEmail','fechaConfirmacion','confirmadoPor','resultadoReclamado','reclamoResultado','fechaReclamo','reclamadoPor','rankingAplicado'];
-  const sheetRows = [headers, freshCtx.challengeToRow_(scheduled)];
-  const readOnlySheet = {
-    getDataRange() { return { getValues() { return sheetRows; } }; },
-    getRange(r) {
-      return {
-        getValues() { return [sheetRows[r - 1]]; },
-        setValue() { throw new Error('No tienes permiso para acceder al documento solicitado.'); },
-        setValues() { throw new Error('No tienes permiso para acceder al documento solicitado.'); }
-      };
-    },
-    appendRow() { throw new Error('No tienes permiso para acceder al documento solicitado.'); }
-  };
-  freshCtx.SpreadsheetApp = {
-    openById() {
-      return { getSheetByName() { return readOnlySheet; } };
-    }
-  };
+  Object.defineProperty(freshCtx, 'SpreadsheetApp', {
+    get() { assert.fail('El backend no debe consultar Google Sheets'); }
+  });
   freshCtx.listChallengesFromFirestore_ = () => Array.from(fsStore.values()).map(d => freshCtx.challengeFromFirestore_(d, d.id));
   freshCtx.getChallengeFromFirestore_ = id => fsStore.has(id) ? freshCtx.challengeFromFirestore_(fsStore.get(id), id) : null;
   freshCtx.saveChallengeToFirestore_ = (ch, extra) => {
@@ -550,7 +503,7 @@ function testLeagueRecordAndConfirmWorkWhenSheetIsReadOnly() {
   freshCtx.isAdminRequest_ = () => false;
   freshCtx.isLeagueAdminRequest_ = () => false;
 
-  // 1. Jugador anota resultado con la planilla en solo lectura: debe guardar en Firestore.
+  // 1. Jugador anota resultado en Firestore.
   freshCtx.verifyGoogleIdToken_ = () => 'ana@uct.cl';
   const rec = freshCtx.leagueRecordResult_({
     idToken: 'tok',
@@ -563,7 +516,7 @@ function testLeagueRecordAndConfirmWorkWhenSheetIsReadOnly() {
     temporadaInicio: '2026-09-01',
     ligaFecha: 1
   });
-  assert.equal(rec.ok, true, 'anotar resultado de liga debe funcionar aunque la planilla sea solo lectura');
+  assert.equal(rec.ok, true, 'anotar resultado de liga debe funcionar desde Firestore');
   assert.equal(rec.pending, true);
   assert.equal(fsStore.get(scheduled.id).status, 'resultado_pendiente');
   assert.equal(fsStore.get(scheduled.id).marcador, '6-3, 6-4');
@@ -584,7 +537,7 @@ function testLeagueRecordAndConfirmWorkWhenSheetIsReadOnly() {
   assert.equal(dup.ok, false);
   assert.match(dup.msg, /ya tiene un resultado/i);
 
-  // 3. El rival confirma el resultado aunque la planilla siga mostrando 'aceptado'.
+  // 3. El rival confirma el resultado guardado.
   freshCtx.verifyGoogleIdToken_ = () => 'bea@uct.cl';
   const conf = freshCtx.confirmChallengeResult_({ id: scheduled.id, idToken: 'tok', confirmadoPor: 'bea@uct.cl' });
   assert.equal(conf.ok, true, 'confirmar resultado debe leer el estado más reciente desde Firestore');
@@ -612,6 +565,6 @@ testValidateChallengeCreationRejectsSelfChallenge();
 testValidateLeagueRejectsPureAdmin();
 testValidateChallengeCreationBlocksDuplicateFriendlyInvite();
 testDetectCourtFromEventStrictModeFailsClosed();
-testGetChallengesSheetReadOnlySkipsHeaderWrites();
-testLeagueRecordAndConfirmWorkWhenSheetIsReadOnly();
+testRankingCommitUpdatesPositionsAndResultTogether();
+testLeagueRecordAndConfirmUseOnlyFirestore();
 console.log('backend_logic.test.js: OK');

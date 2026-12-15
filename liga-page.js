@@ -693,7 +693,6 @@
       const challenge = data.challenge;
       if (challenge) {
         state.matches = [...state.matches.filter(m => m.id !== challenge.id), challenge];
-        if (DB.isCloudConfigured() && DB.saveChallengeCloud) DB.saveChallengeCloud(challenge).catch(() => {});
       }
       state.busy = false;
       dialog().close();
@@ -853,7 +852,6 @@
       const challenge = data.challenge;
       if (challenge) {
         state.matches = [...state.matches.filter(m => m.id !== challenge.id), challenge];
-        if (DB.isCloudConfigured() && DB.saveChallengeCloud) DB.saveChallengeCloud(challenge).catch(() => {});
       }
       const dlg = dialog();
       if (dlg.open) dlg.close();
@@ -944,7 +942,6 @@
       const challenge = data.challenge;
       if (challenge) {
         state.matches = [...state.matches.filter(m => m.id !== challenge.id), challenge];
-        if (DB.isCloudConfigured() && DB.saveChallengeCloud) DB.saveChallengeCloud(challenge).catch(() => {});
       }
       state.proposals = state.proposals.filter(p => p.id !== proposal.id);
       toast(`¡Partido confirmado! ${optionLabel(proposal.options[opcion - 1])}. Revisa tu correo.`);

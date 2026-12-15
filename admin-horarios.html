@@ -356,7 +356,7 @@ async function saveSpecialDate() {
   });
   saveSpecialDates(list);
 
-  // 2. Try to save to backend (Apps Script → Google Sheets)
+  // 2. Guarda las fechas especiales en Firebase a través del servidor.
   try {
     if (window.CONFIG && window.CONFIG.API_URL) {
       let idToken = null;

@@ -1463,7 +1463,7 @@ function applyChallengeLadderMovement(list, challenge) {
 }
 
 function applyLocalChallengesToRanking() {
-  const completed = DB.getChallenges().filter(shouldChallengeMoveRanking);
+  const completed = DB.getChallenges().filter(challenge => !challenge.rankingAplicado && shouldChallengeMoveRanking(challenge));
   if (!completed.length) return;
 
   ['M', 'F'].forEach(gender => {
@@ -1765,18 +1765,13 @@ function rankingMergeChallengeSources(sources) {
 }
 
 async function syncChallengesFromCloud() {
-  // Firebase es la única fuente de verdad — Google Sheets eliminado
+  // Carga los desafíos guardados en Firebase.
   if (!DB.isCloudConfigured()) {
     await syncChallengeAutomation();
     return;
   }
 
-  // Sincronizar en segundo plano con Google Calendar (a través de Google Sheets).
-  // get_challenges recorre la hoja de desafíos y, por cada uno pendiente,
-  // consulta Calendar (lento) para detectar si aceptaron/rechazaron desde ahí.
-  // No bloquea esta página, pero dispararlo en cada visita de cada usuario
-  // carga innecesariamente el backend — se limita a como mucho una vez cada
-  // 5 minutos por navegador.
+  // El backend actualiza las invitaciones de Calendar en Firestore.
   const CHALLENGE_CALENDAR_SYNC_THROTTLE_MS = 5 * 60 * 1000;
   const lastSyncAt = Number(localStorage.getItem('uctenis_challenge_calendar_sync_at') || 0);
   if (window.CONFIG?.API_URL && Date.now() - lastSyncAt > CHALLENGE_CALENDAR_SYNC_THROTTLE_MS) {
@@ -2806,6 +2801,23 @@ async function persistChallengePatch(id, patch, cloudOptions = {}) {
   return local;
 }
 
+async function saveChallengeAction(action, values) {
+  const idToken = await DB.getIdTokenOrReauth();
+  if (!idToken) throw new Error(DB.lastAuthError || 'Tu sesión venció.');
+  const response = await withTimeout(fetch(window.CONFIG.API_URL, {
+    method: 'POST',
+    headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+    body: JSON.stringify({ ...values, action, idToken })
+  }), 20000, 'Guardar el partido');
+  const data = await response.json();
+  if (!response.ok || !data.ok) throw new Error(data.msg || 'El servidor no pudo guardar el partido.');
+  if (data.challenge) {
+    const current = DB.getChallenges().find(challenge => challenge.id === data.challenge.id);
+    upsertLocalChallenge(rankingNormalizeChallenge({ ...current, ...data.challenge }));
+  }
+  return data;
+}
+
 async function completeChallengeResult(id, options = {}) {
   const challenge = options.challengeOverride || DB.getChallenges().find(c => c.id === id);
   if (!challenge) return;
@@ -2821,16 +2833,6 @@ async function completeChallengeResult(id, options = {}) {
     }
   }
 
-  const now = new Date().toISOString();
-  const patch = {
-    status: 'completado',
-    fechaConfirmacion: challenge.fechaConfirmacion || now,
-    confirmadoPor: options.automatic ? 'automatico_24h' : (session.id || session.email || 'usuario'),
-    confirmadoPorEmail: options.automatic ? '' : (session.email || ''),
-    confirmadoAutomaticamente: Boolean(options.automatic),
-    actualizado: now
-  };
-
   const btn = options.button;
   const originalHtml = btn ? btn.innerHTML : '';
   if (btn) {
@@ -2839,48 +2841,12 @@ async function completeChallengeResult(id, options = {}) {
   }
 
   try {
-    const completed = await persistChallengePatch(id, patch);
-
-    if (window.CONFIG?.API_URL) {
-      const idToken = await DB.getIdTokenOrReauth();
-      if (!idToken) throw new Error(DB.lastAuthError || 'Tu sesión venció.');
-      // El backend es quien deja la confirmación en la planilla y en
-      // Firestore (el navegador de un socio no tiene permiso para escribirla).
-      const confirmed = await fetch(window.CONFIG.API_URL, {
-        method: 'POST',
-        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-        body: JSON.stringify({
-          action: 'confirm_challenge_result',
-          id,
-          automatic: Boolean(options.automatic),
-          confirmadoPor: patch.confirmadoPor,
-          confirmadoPorEmail: patch.confirmadoPorEmail,
-          idToken
-        })
-      }).then(res => res.json()).catch(err => {
-        console.warn('No se pudo confirmar el resultado en el servidor:', err);
-        return null;
-      });
-      if (!options.automatic && (!confirmed || !confirmed.ok)) {
-        alert('No se pudo confirmar el resultado. ' + ((confirmed && confirmed.msg) || 'Revisa tu conexión a internet e inténtalo otra vez.'));
-        refreshRankingPage().catch(() => {});
-        return;
-      }
-    }
-
-    if (!completed.rankingAplicado && shouldChallengeMoveRanking(completed)) {
-      if (DB.isCloudConfigured()) {
-        await applyChallengeResultToCloudRanking(completed);
-      }
-      await persistChallengePatch(id, {
-        rankingAplicado: true,
-        rankingAplicadoAt: new Date().toISOString()
-      });
-    }
-
-    refreshLocalRankingIfNeeded();
+    await saveChallengeAction('confirm_challenge_result', { id, automatic: Boolean(options.automatic) });
+    refreshRankingPage().catch(() => {});
     renderAll();
-    if (!options.automatic) alert('Resultado confirmado. La escalerilla fue actualizada.');
+    if (!options.automatic) alert('Resultado confirmado.');
+  } catch (error) {
+    if (!options.automatic) alert('No se pudo confirmar el resultado. ' + error.message);
   } finally {
     if (btn) {
       btn.disabled = false;
@@ -2897,22 +2863,6 @@ async function setChallengeWalkover(id, status, button) {
   if (!confirm(`¿Confirmas ${label}?`)) return;
 
   const session = DB.getSession() || {};
-  const now = new Date().toISOString();
-  const ganadorId = isRetadorWo ? challenge.retadoId : challenge.retadorId;
-  const patch = {
-    status,
-    marcador: 'W.O.',
-    ganadorId,
-    fechaResultado: now,
-    fechaConfirmacion: now,
-    resultadoIngresadoPor: session.id || session.email || '',
-    resultadoIngresadoPorEmail: session.email || '',
-    resultadoIngresadoPorNombre: session.nombre || '',
-    confirmadoPor: session.id || session.email || '',
-    confirmadoPorEmail: session.email || '',
-    actualizado: now
-  };
-
   const originalHtml = button ? button.innerHTML : '';
   if (button) {
     button.disabled = true;
@@ -2920,39 +2870,14 @@ async function setChallengeWalkover(id, status, button) {
   }
 
   try {
-    const updated = await persistChallengePatch(id, patch);
-
-    if (window.CONFIG?.API_URL) {
-      const idToken = await DB.getIdTokenOrReauth();
-      if (!idToken) throw new Error(DB.lastAuthError || 'Tu sesión venció.');
-      fetch(window.CONFIG.API_URL, {
-        method: 'POST',
-        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-        body: JSON.stringify({
-          action: 'set_challenge_walkover',
-          id,
-          status,
-          actorId: session.id || '',
-          actorEmail: session.email || '',
-          actorName: session.nombre || '',
-          idToken
-        })
-      }).catch(err => console.warn('No se pudo registrar el W.O. en Google Sheets:', err));
-    }
-
-    if (!updated.rankingAplicado && shouldChallengeMoveRanking(updated)) {
-      if (DB.isCloudConfigured()) {
-        await applyChallengeResultToCloudRanking(updated);
-      }
-      await persistChallengePatch(id, {
-        rankingAplicado: true,
-        rankingAplicadoAt: new Date().toISOString()
-      });
-    }
-
-    refreshLocalRankingIfNeeded();
+    await saveChallengeAction('set_challenge_walkover', {
+      id, status, actorId: session.id || '', actorEmail: session.email || '', actorName: session.nombre || ''
+    });
+    refreshRankingPage().catch(() => {});
     renderAll();
-    alert(`${label} registrado.`);
+    alert(label + ' registrado.');
+  } catch (error) {
+    alert('No se pudo registrar el W.O. ' + error.message);
   } finally {
     if (button) {
       button.disabled = false;
@@ -3014,21 +2939,6 @@ async function resolveChallengeDisputeAsAdmin(id, button) {
   if (choice !== '1' && choice !== '2') return;
   const ganadorId = choice === '1' ? challenge.retadorId : challenge.retadoId;
 
-  const session = DB.getSession() || {};
-  const now = new Date().toISOString();
-  const patch = {
-    status: 'completado',
-    ganadorId,
-    fechaConfirmacion: now,
-    confirmadoPor: session.id || session.email || 'admin',
-    confirmadoPorEmail: session.email || '',
-    resultadoReclamado: false,
-    reclamoResultado: '',
-    fechaReclamo: '',
-    reclamadoPor: '',
-    actualizado: now
-  };
-
   const originalHtml = button ? button.innerHTML : '';
   if (button) {
     button.disabled = true;
@@ -3036,31 +2946,12 @@ async function resolveChallengeDisputeAsAdmin(id, button) {
   }
 
   try {
-    const updated = await persistChallengePatch(id, patch);
-
-    if (window.CONFIG?.API_URL) {
-      const idToken = await DB.getIdTokenOrReauth();
-      if (!idToken) throw new Error(DB.lastAuthError || 'Tu sesión venció.');
-      await fetch(window.CONFIG.API_URL, {
-        method: 'POST',
-        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-        body: JSON.stringify({ action: 'admin_resolve_challenge_dispute', id, ganadorId, idToken })
-      }).catch(err => console.warn('No se pudo resolver la disputa en Google Sheets:', err));
-    }
-
-    if (!updated.rankingAplicado && shouldChallengeMoveRanking(updated)) {
-      if (DB.isCloudConfigured()) {
-        await applyChallengeResultToCloudRanking(updated);
-      }
-      await persistChallengePatch(id, {
-        rankingAplicado: true,
-        rankingAplicadoAt: new Date().toISOString()
-      });
-    }
-
-    refreshLocalRankingIfNeeded();
+    await saveChallengeAction('admin_resolve_challenge_dispute', { id, ganadorId });
+    refreshRankingPage().catch(() => {});
     renderAll();
-    alert('Disputa resuelta. La escalerilla fue actualizada.');
+    alert('Disputa resuelta.');
+  } catch (error) {
+    alert('No se pudo resolver la disputa. ' + error.message);
   } finally {
     if (button) {
       button.disabled = false;
@@ -3084,53 +2975,16 @@ async function disputeChallenge(id, button) {
   const retador = users.find(u => u.id === challenge.retadorId);
   const retado = users.find(u => u.id === challenge.retadoId);
   const contrarioName = session.id === challenge.retadorId ? (challenge.retadoNombre || retado?.nombre) : (challenge.retadorNombre || retador?.nombre);
-  const now = new Date().toISOString();
-  const patch = {
-    resultadoReclamado: true,
-    reclamoResultado: 'Resultado reclamado por el rival.',
-    fechaReclamo: now,
-    reclamadoPor: session.id || session.email || '',
-    reclamadoPorEmail: session.email || '',
-    reclamadoPorNombre: session.nombre || '',
-    actualizado: now
-  };
-  
   try {
-    await persistChallengePatch(id, patch);
-
-    if (!window.CONFIG?.API_URL) {
-      alert('Reclamo registrado localmente. Un administrador deberá revisar el caso.');
-      button.innerHTML = 'Disputado ⚠️';
-      button.disabled = true;
-      renderChallenges();
-      renderMyChallenges();
-      return;
-    }
-
-    const response = await fetch(window.CONFIG.API_URL, {
-      method: 'POST',
-      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-      body: JSON.stringify({
-        action: 'dispute_challenge_result',
-        challengeId: challenge.id,
-        id: challenge.id,
-        disputanteNombre: session.nombre,
-        disputanteEmail: session.email,
-        contrarioNombre: contrarioName,
-        marcador: challenge.marcador,
-        fecha: challenge.fecha,
-        idToken: await DB.getIdTokenOrReauth()
-      })
+    await saveChallengeAction('dispute_challenge_result', {
+      id, disputanteNombre: session.nombre, disputanteEmail: session.email,
+      contrarioNombre: contrarioName,
+      contrarioEmail: session.id === challenge.retadorId ? challenge.retadoEmail : challenge.retadorEmail
     });
-    
-    const result = await response.json().catch(() => null);
-    if (response.ok && result?.ok !== false) {
-      alert('Disputa enviada con éxito al administrador. Se revisará el caso.');
-      button.innerHTML = 'Disputado ⚠️';
-      button.disabled = true;
-    } else {
-      throw new Error(result?.msg || 'Error del servidor');
-    }
+    alert('Disputa enviada al administrador.');
+    button.innerHTML = 'Disputado ⚠️';
+    renderChallenges();
+    renderMyChallenges();
   } catch (error) {
     alert('No se pudo enviar la disputa: ' + error.message);
     button.disabled = false;
@@ -3208,7 +3062,7 @@ async function deleteChallenge(id) {
   const challenge = DB.getChallenges().find(c => c.id === id);
   if (!challenge) return;
   
-  if (!confirm('¿Deseas eliminar este partido/desafío por completo? Esta acción es irreversible y se eliminará físicamente de local, nube, Google Sheets y Google Calendar.')) return;
+  if (!confirm('¿Deseas eliminar este partido/desafío por completo? Esta acción es irreversible y se eliminará físicamente de Firebase y del calendario asociado.')) return;
   
   const targetStatus = 'eliminado';
   
@@ -4045,8 +3899,8 @@ async function respondChallenge(id, accept) {
       const data = await res.json().catch(() => null);
       if (!data || data.ok !== true) throw new Error(data?.msg || 'No se pudo registrar la respuesta.');
       savedChallenge = data.challenge || null;
-    } catch (sheetErr) {
-      alert(sheetErr.message || 'No se pudo responder el partido. Intenta nuevamente.');
+    } catch (serverError) {
+      alert(serverError.message || 'No se pudo responder el partido. Intenta nuevamente.');
       return;
     }
   }
@@ -4915,62 +4769,19 @@ async function submitScore(event) {
       friendlyButton.textContent = 'Guardando...';
     }
 
-    // 1. Firestore (fuente de verdad): se espera antes de cerrar el modal; si
-    // falla, el partido desaparecería en la próxima sincronización.
-    let savedFriendly = !DB.isCloudConfigured();
-    let friendlyError = null;
-    if (DB.isCloudConfigured()) {
-      try {
-        await DB.authReady().catch(() => {});
-        const created = await withTimeout(DB.saveChallengeCloud(payload), 20000, 'Guardar el partido');
-        upsertLocalChallenge(created);
-        savedFriendly = true;
-      } catch (cloudError) {
-        friendlyError = cloudError;
-        console.warn('No se pudo guardar el amistoso en Firebase:', cloudError);
+    try {
+      await saveChallengeAction('create_challenge', payload);
+      closeModal('scoreModal');
+      renderAll();
+      refreshRankingPage().catch(() => {});
+    } catch (errorSaving) {
+      error.textContent = 'No se pudo guardar el partido. ' + errorSaving.message;
+    } finally {
+      if (friendlyButton) {
+        friendlyButton.disabled = false;
+        friendlyButton.textContent = friendlyLabel;
       }
-    } else {
-      upsertLocalChallenge(payload);
     }
-
-    if (friendlyButton) {
-      friendlyButton.disabled = false;
-      friendlyButton.textContent = friendlyLabel;
-    }
-    if (!savedFriendly) {
-      error.textContent = 'No se pudo guardar el partido. ' + ((friendlyError && (friendlyError.code === 'permission-denied'
-        ? 'Tu sesión de Google no tiene permiso: cierra sesión, vuelve a ingresar e inténtalo otra vez.'
-        : friendlyError.message)) || 'Revisa tu conexión a internet.');
-      return;
-    }
-
-    closeModal('scoreModal');
-    refreshLocalRankingIfNeeded();
-    renderAll();
-
-    // 2. Sheets en segundo plano (planilla y correos).
-    (async () => {
-      if (window.CONFIG?.API_URL) {
-        try {
-          const idToken = await DB.getIdTokenOrReauth();
-          if (!idToken) throw new Error(DB.lastAuthError || 'La sesión de Google venció.');
-          const res = await fetch(window.CONFIG.API_URL, {
-            method: 'POST',
-            headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-            body: JSON.stringify({
-              action: 'create_challenge',
-              ...payload,
-              idToken
-            })
-          });
-          const data = await res.json().catch(() => null);
-          if (!data || !data.ok) console.warn('Google Sheets no registró el amistoso:', data && data.msg);
-        } catch (sheetErr) {
-          console.warn('No se pudo registrar el amistoso en Google Sheets:', sheetErr);
-        }
-      }
-      await refreshRankingPage().catch(() => {});
-    })();
     return;
   }
 
@@ -4993,128 +4804,25 @@ async function submitScore(event) {
     resultadoReclamado: false,
     reclamoResultado: ''
   };
-  const resultPendingChallenge = rankingNormalizeChallenge({
-    ...challenge,
-    ...resultFields,
-    actualizado: now
-  });
-
-  // El backend guarda el resultado en la planilla y en Firestore (con su
-  // propia credencial), avisa al rival y valida que el partido siga abierto.
-  // Antes se escribía primero directo en Firestore desde el navegador, pero
-  // sus reglas no dejan a un socio modificar un desafío: el resultado no se
-  // guardaba y el socio veía "No se pudo guardar el resultado".
-  const sendToSheet = async () => {
-    if (!window.CONFIG?.API_URL) return { ok: false, msg: '' };
-    try {
-      const idToken = await DB.getIdTokenOrReauth();
-      if (!idToken) throw new Error(DB.lastAuthError || 'Tu sesión venció.');
-      const res = await fetch(window.CONFIG.API_URL, {
-        method: 'POST',
-        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-        body: JSON.stringify({
-          action: 'submit_challenge_result',
-          id: challengeId,
-          marcador,
-          ganadorId,
-          tipo: matchType,
-          fechaResultado: now,
-          resultadoIngresadoPor: resultFields.resultadoIngresadoPor,
-          resultadoIngresadoPorEmail: resultFields.resultadoIngresadoPorEmail,
-          resultadoIngresadoPorNombre: resultFields.resultadoIngresadoPorNombre,
-          idToken
-        })
-      });
-      const data = await res.json().catch(() => null);
-      if (data && data.ok) return { ok: true, challenge: data.challenge || {} };
-      const msg = (data && data.msg) || 'El servidor no respondió.';
-      console.warn('El servidor no registró el resultado:', msg);
-      return { ok: false, msg, rejected: Boolean(data) };
-    } catch (sheetErr) {
-      console.warn('No se pudo registrar el resultado en el servidor:', sheetErr);
-      return { ok: false, msg: sheetErr.message || String(sheetErr) };
-    }
-  };
-
   const submitButton = document.getElementById('btnSubmitScore');
   const submitLabel = submitButton ? submitButton.textContent : '';
   if (submitButton) {
     submitButton.disabled = true;
     submitButton.textContent = 'Guardando...';
   }
-  const restoreButton = () => {
+  try {
+    await saveChallengeAction('submit_challenge_result', { id: challengeId, ...resultFields });
+    closeModal('scoreModal');
+    renderAll();
+    refreshRankingPage().catch(() => {});
+  } catch (errorSaving) {
+    error.textContent = 'No se pudo guardar el resultado. ' + errorSaving.message;
+  } finally {
     if (submitButton) {
       submitButton.disabled = false;
       submitButton.textContent = submitLabel;
     }
-  };
-
-  const sheet = await sendToSheet();
-  if (sheet.ok) {
-    upsertLocalChallenge(rankingMergeChallengeRecords(resultPendingChallenge, sheet.challenge));
-    // Copia local en Firestore por si este navegador sí tiene permiso (admin);
-    // el backend ya la dejó guardada, así que un rechazo aquí no importa.
-    if (DB.isCloudConfigured()) DB.updateChallengeCloud(challengeId, resultFields).catch(() => {});
-    restoreButton();
-    closeModal('scoreModal');
-    renderAll();
-    refreshRankingPage().catch(() => {});
-    return;
   }
-
-  // El servidor revisó el partido y dijo que no (p. ej. ya tiene resultado o
-  // ya no está aceptado): se muestra el motivo tal cual.
-  if (sheet.rejected && !/no encontrado/i.test(sheet.msg)) {
-    restoreButton();
-    error.textContent = 'No se pudo guardar el resultado. ' + sheet.msg;
-    return;
-  }
-
-  // Sin conexión con el servidor, o un desafío antiguo que solo existe en
-  // Firestore: se intenta directo ahí.
-  let cloudError = null;
-  if (DB.isCloudConfigured()) {
-    try {
-      const updated = await withTimeout(DB.updateChallengeCloud(challengeId, resultFields), 20000, 'Guardar el resultado');
-      upsertLocalChallenge(rankingMergeChallengeRecords(resultPendingChallenge, updated));
-      restoreButton();
-      closeModal('scoreModal');
-      renderAll();
-      refreshRankingPage().catch(() => {});
-      return;
-    } catch (err) {
-      cloudError = err;
-      console.warn('No se pudo guardar el resultado en Firebase.', err);
-    }
-  }
-  restoreButton();
-  const reason = sheet.msg || (cloudError && (cloudError.code === 'permission-denied'
-    ? 'Tu sesión de Google no tiene permiso: cierra sesión, vuelve a ingresar e inténtalo otra vez.'
-    : cloudError.message)) || 'Revisa tu conexión a internet.';
-  error.textContent = 'No se pudo guardar el resultado. ' + reason;
-}
-
-async function applyChallengeResultToCloudRanking(challenge) {
-  if (!shouldChallengeMoveRanking(challenge)) return;
-  const gender = normalizeGender(challenge.genero);
-  const list = [...(rankingState.lists[gender] || [])];
-  if (!gender || !list.length) return;
-
-  const movedList = applyChallengeLadderMovement(list, challenge);
-  const changed = movedList.some((player, index) => player.id !== list[index]?.id);
-  if (!changed) return;
-
-  const updated = movedList.map((player, index) => ({
-    ...player,
-    genero: gender,
-    activo: true,
-    participaRanking: true,
-    posicionAnterior: player.pos,
-    posicion: index + 1,
-    pos: index + 1
-  }));
-
-  await DB.savePlayersCloud(updated, { email: 'challenge-result' });
 }
 
 function findChallengePlayerIndex(list, playerId, playerEmail, playerNombre) {
